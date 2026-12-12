@@ -5,6 +5,7 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TouchableOpacity,
   View,
@@ -36,6 +37,7 @@ export const ExportPdfBottomSheet: React.FC<ExportPdfBottomSheetProps> = ({
 }) => {
   const { t } = useTranslation(['clinicalReport', 'common']);
   const [selectedDays, setSelectedDays] = useState<15 | 30 | 90>(30);
+  const [includeRoutineEvolution, setIncludeRoutineEvolution] = useState(true);
   const [stats, setStats] = useState<ReportStats | null>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -65,7 +67,7 @@ export const ExportPdfBottomSheet: React.FC<ExportPdfBottomSheetProps> = ({
   const handleGenerate = async () => {
     setIsGenerating(true);
     try {
-      await generateAndShareClinicalReport(selectedDays, t);
+      await generateAndShareClinicalReport(selectedDays, t, { includeRoutineEvolution });
       onClose();
     } catch {
       Alert.alert(t('common:error'), t('clinicalReport:errorGenerating'));
@@ -204,6 +206,18 @@ export const ExportPdfBottomSheet: React.FC<ExportPdfBottomSheetProps> = ({
                   {t('clinicalReport:summaryCard.noData')}
                 </Text>
               )}
+            </View>
+            {/* Optional Routine Tracking Toggle */}
+            <View style={styles.toggleRow}>
+              <Text style={styles.toggleLabel}>
+                {t('clinicalReport:includeRoutineToggle')}
+              </Text>
+              <Switch
+                value={includeRoutineEvolution}
+                onValueChange={setIncludeRoutineEvolution}
+                trackColor={{ false: '#CBD5E1', true: '#C4B5FD' }}
+                thumbColor={includeRoutineEvolution ? '#7B61FF' : '#F8FAFC'}
+              />
             </View>
           </ScrollView>
 
@@ -402,6 +416,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     fontStyle: 'italic',
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 10,
+  },
+  toggleLabel: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#334155',
   },
   footer: {
     paddingTop: 8,

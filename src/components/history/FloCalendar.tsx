@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleSheet, View, Text, TouchableOpacity } from "react-native";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react-native";
 import { DailySymptomEntry } from "../../domain/health/types";
 import { evaluateDailySummary } from "../../domain/health/evaluateCrisis";
 import {
@@ -13,6 +13,7 @@ interface FloCalendarProps {
   currentDate: Date;
   selectedDate: string; // YYYY-MM-DD
   logs: DailySymptomEntry[];
+  routineDates?: Set<string>;
   onSelectDate: (date: string) => void;
   onPrevMonth: () => void;
   onNextMonth: () => void;
@@ -22,6 +23,7 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
   currentDate,
   selectedDate,
   logs,
+  routineDates,
   onSelectDate,
   onPrevMonth,
   onNextMonth,
@@ -151,9 +153,15 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
           if (daySummary) {
             if (daySummary.severity === "severe_emergency")
               badgeColor = "#DC2626"; // Deep Red emergency
+            else if (daySummary.severity === "moderate_to_severe_flare")
+              badgeColor = "#D85A7F"; // Soft rose flare
+            else if (daySummary.severity === "mild_activity")
+              badgeColor = "#ED8936"; // Soft amber mild
             else if (daySummary.severity === "remission")
               badgeColor = "#48BB78"; // Soft mint green
           }
+          const hasRoutineCheck = !isFuture && Boolean(routineDates?.has(dateString));
+
           return (
             <TouchableOpacity
               key={`day-${dateString}`}
@@ -185,10 +193,28 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
                 {dayNum}
               </Text>
 
-              {badgeColor && (
-                <View
-                  style={[styles.statusDot, { backgroundColor: badgeColor }]}
-                />
+              {(badgeColor || hasRoutineCheck) && (
+                <View style={styles.dotsRow}>
+                  {badgeColor && (
+                    <View
+                      style={[styles.statusDot, { backgroundColor: badgeColor }]}
+                    />
+                  )}
+                  {hasRoutineCheck && (
+                    <View
+                      style={[
+                        styles.routineCheckDot,
+                        isSelected && styles.routineCheckDotSelected,
+                      ]}
+                    >
+                      <Check
+                        size={7}
+                        color={isSelected ? "#7B61FF" : "#FFFFFF"}
+                        strokeWidth={3.2}
+                      />
+                    </View>
+                  )}
+                </View>
               )}
             </TouchableOpacity>
           );
@@ -286,10 +312,27 @@ const styles = StyleSheet.create({
     color: "#94A3B8",
     fontWeight: "400",
   },
+  dotsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+    marginTop: 2,
+  },
   statusDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    marginTop: 2,
+  },
+  routineCheckDot: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: "#7B61FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  routineCheckDotSelected: {
+    backgroundColor: "#FFFFFF",
   },
 });

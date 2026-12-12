@@ -15,6 +15,7 @@
   },
   "generating": "Compilando resumo em PDF com carinho...",
   "generateButton": "Gerar e Compartilhar PDF",
+  "includeRoutineToggle": "Incluir acompanhamento da rotina e fases",
   "close": "Fechar",
   "errorGenerating": "Ocorreu um erro ao gerar o relatório. Tente novamente.",
   "pdf": {
@@ -39,6 +40,9 @@
     },
     "bristolTitle": "3. Distribuição da Consistência Fecal (Escala de Bristol)",
     "bloodTitle": "4. Perfil de Sangramento e Biomarcadores",
+    "routineCyclesTitle": "Acompanhamento da Rotina & Fases",
+    "routineCycleStart": "Início: {{date}}",
+    "routineCycleBeforeAfter": "Antes: {{beforeAvg}}/dia (dor {{beforePain}}) → Depois: {{afterAvg}}/dia (dor {{afterPain}})",
     "tableTitle": "5. Registro Cronológico Detalhado das Evacuações",
     "colDate": "Data",
     "colTime": "Horário",

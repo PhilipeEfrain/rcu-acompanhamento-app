@@ -22,5 +22,11 @@
     "mild_activity": "Mild Discomfort",
     "moderate_to_severe_flare": "Moderate Discomfort",
     "severe_emergency": "Intense Symptoms"
+  },
+  "quickActions": {
+    "newEntryTitle": "New entry",
+    "newEntrySubtitle": "Open today's log form",
+    "repeatLastTitle": "Repeat last",
+    "repeatLastSubtitle": "Save with current date and time"
   }
 }

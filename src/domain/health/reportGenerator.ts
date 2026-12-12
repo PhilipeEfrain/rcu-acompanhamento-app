@@ -2,7 +2,12 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 import { symptomRepository } from "../../storage/symptomRepository";
+import { medicationRepository } from "../../storage/medicationRepository";
 import { DailySymptomEntry, BristolType, BloodPresence } from "./types";
+import {
+  calculateRoutineEvolution,
+  RoutineEvolutionSummary,
+} from "../medications/evolutionCalculator";
 import { TFunction } from "i18next";
 
 function escapeHtml(str: string): string {
@@ -137,7 +142,15 @@ export async function calculateReportStats(days: number): Promise<ReportStats> {
   };
 }
 
-export function buildReportHtml(stats: ReportStats, t: TFunction): string {
+export interface ReportGenerationOptions {
+  includeRoutineEvolution?: boolean;
+}
+
+export function buildReportHtml(
+  stats: ReportStats,
+  t: TFunction,
+  routineEvolutions: RoutineEvolutionSummary[] = [],
+): string {
   const now = new Date();
   const generatedDate = now.toLocaleDateString();
   const generatedTime = now.toLocaleTimeString([], {
@@ -432,6 +445,58 @@ export function buildReportHtml(stats: ReportStats, t: TFunction): string {
     })
     .join("");
 
+  const routineSectionHtml =
+    routineEvolutions.length > 0
+      ? `
+  <!-- Optional Routine Cycles & Phases Section -->
+  <div class="section-title">${t("clinicalReport:pdf.routineCyclesTitle")}</div>
+  <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
+    ${routineEvolutions
+      .map((item) => {
+        const safeName = escapeHtml(item.medication.name);
+        const safeDosage = item.medication.dosage
+          ? ` • ${escapeHtml(item.medication.dosage)}`
+          : "";
+        const phaseLabel = t(`medications:form.phases.${item.progress.phaseType}`, {
+          defaultValue: item.progress.phaseType,
+        });
+        const dayText = item.progress.durationDays
+          ? t("medications:progress.dayOfTotal", {
+              current: item.progress.currentDay,
+              total: item.progress.durationDays,
+            })
+          : t("medications:progress.daysElapsed", {
+              count: item.progress.daysElapsed,
+            });
+        const comparisonLine =
+          item.hasBeforeData && item.hasAfterData
+            ? `<div style="font-size: 10.5px; color: #334155; margin-top: 4px;">${t(
+                "clinicalReport:pdf.routineCycleBeforeAfter",
+                {
+                  beforeAvg: item.before.avgMovementsPerDay,
+                  beforePain: item.before.avgPain,
+                  afterAvg: item.after.avgMovementsPerDay,
+                  afterPain: item.after.avgPain,
+                },
+              )}</div>`
+            : "";
+
+        return `
+        <div style="background: #FAF5FF; border: 1px solid #E9D8FD; border-radius: 10px; padding: 10px 12px;">
+          <div style="display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: #1E293B;">
+            <span>${safeName}${safeDosage}</span>
+            <span style="color: #6D28D9;">${escapeHtml(dayText)} • ${escapeHtml(phaseLabel)}</span>
+          </div>
+          <div style="font-size: 10px; color: #64748B; margin-top: 2px;">
+            ${t("clinicalReport:pdf.routineCycleStart", { date: escapeHtml(item.progress.startDate) })}
+          </div>
+          ${comparisonLine}
+        </div>`;
+      })
+      .join("")}
+  </div>`
+      : "";
+
   return `
 <!DOCTYPE html>
 <html lang="pt-BR" style="color-scheme: light; background-color: #FFFFFF;">
@@ -713,6 +778,8 @@ export function buildReportHtml(stats: ReportStats, t: TFunction): string {
     </div>
   </div>
 
+  ${routineSectionHtml}
+
   <!-- Section 4: Detailed Chronological Table -->
   <div class="section-title">${t("clinicalReport:pdf.tableTitle")}</div>
   <table>
@@ -743,9 +810,23 @@ export function buildReportHtml(stats: ReportStats, t: TFunction): string {
 export async function generateAndShareClinicalReport(
   days: number,
   t: TFunction,
+  options: ReportGenerationOptions = {},
 ): Promise<void> {
   const stats = await calculateReportStats(days);
-  const html = buildReportHtml(stats, t);
+  let routineEvolutions: RoutineEvolutionSummary[] = [];
+
+  if (options.includeRoutineEvolution) {
+    const [allLogs, allMeds] = await Promise.all([
+      symptomRepository.getAllLogs(),
+      medicationRepository.getAllMedications(),
+    ]);
+    routineEvolutions = allMeds
+      .filter((m) => Boolean(m.startDate))
+      .map((m) => calculateRoutineEvolution(m, allLogs))
+      .filter((e): e is RoutineEvolutionSummary => e !== null);
+  }
+
+  const html = buildReportHtml(stats, t, routineEvolutions);
 
   if (Platform.OS === "web") {
     // Print window for web preview

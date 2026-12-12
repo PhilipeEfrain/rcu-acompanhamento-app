@@ -22,5 +22,11 @@
     "mild_activity": "Molestia Leve",
     "moderate_to_severe_flare": "Molestia Moderada",
     "severe_emergency": "Síntomas Intensos"
+  },
+  "quickActions": {
+    "newEntryTitle": "Nuevo registro",
+    "newEntrySubtitle": "Abrir formulario de hoy",
+    "repeatLastTitle": "Repetir último",
+    "repeatLastSubtitle": "Guardar con fecha y hora actuales"
   }
 }

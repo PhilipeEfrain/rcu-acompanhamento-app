@@ -1,7 +1,13 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, like } from 'drizzle-orm';
 import { db } from './database';
 import { medications, medicationLogs, InsertMedicationRow, InsertMedicationLogRow } from './schema';
-import { Medication, MedicationFrequency, MedicationLog, DailyMedicationDoseItem } from '../domain/medications/types';
+import {
+  Medication,
+  MedicationFrequency,
+  MedicationPhaseType,
+  MedicationLog,
+  DailyMedicationDoseItem,
+} from '../domain/medications/types';
 
 export function getDefaultTimesForFrequency(
   freq: MedicationFrequency,
@@ -50,6 +56,9 @@ export const medicationRepository = {
         time: times[0] || r.time || undefined,
         instructions: r.instructions || undefined,
         active: Boolean(r.active),
+        startDate: r.startDate || undefined,
+        phaseType: (r.phaseType as MedicationPhaseType) || undefined,
+        durationDays: r.durationDays ?? null,
         createdAt: r.createdAt,
       };
     });
@@ -80,6 +89,12 @@ export const medicationRepository = {
       times: JSON.stringify(times),
       instructions: med.instructions ? med.instructions.trim() : null,
       active: med.active !== undefined ? med.active : true,
+      startDate: med.startDate ? med.startDate.trim() : null,
+      phaseType: med.phaseType || null,
+      durationDays:
+        typeof med.durationDays === 'number' && Number.isFinite(med.durationDays) && med.durationDays > 0
+          ? Math.round(med.durationDays)
+          : null,
       createdAt: now,
     };
 
@@ -93,6 +108,9 @@ export const medicationRepository = {
         times: row.times,
         instructions: row.instructions,
         active: row.active,
+        startDate: row.startDate,
+        phaseType: row.phaseType,
+        durationDays: row.durationDays,
       },
     });
 
@@ -105,6 +123,9 @@ export const medicationRepository = {
       time: times[0],
       instructions: row.instructions || undefined,
       active: Boolean(row.active),
+      startDate: row.startDate || undefined,
+      phaseType: (row.phaseType as MedicationPhaseType) || undefined,
+      durationDays: row.durationDays ?? null,
       createdAt: now,
     };
   },
@@ -116,6 +137,18 @@ export const medicationRepository = {
   async deleteMedication(id: string): Promise<void> {
     await db.delete(medicationLogs).where(eq(medicationLogs.medicationId, id));
     await db.delete(medications).where(eq(medications.id, id));
+  },
+
+  async getTakenDatesForMonth(year: number, month: number): Promise<string[]> {
+    const monthStr = month < 10 ? `0${month}` : `${month}`;
+    const pattern = `${year}-${monthStr}%`;
+
+    const rows = await db
+      .select()
+      .from(medicationLogs)
+      .where(and(like(medicationLogs.date, pattern), eq(medicationLogs.status, 'taken')));
+
+    return Array.from(new Set(rows.map((r) => r.date)));
   },
 
   async getLogsForDate(date: string): Promise<MedicationLog[]> {
@@ -216,5 +249,55 @@ export const medicationRepository = {
     });
 
     return result;
+  },
+
+  async getAllMedicationLogs(): Promise<MedicationLog[]> {
+    const rows = await db
+      .select()
+      .from(medicationLogs)
+      .orderBy(desc(medicationLogs.date), desc(medicationLogs.takenAt));
+
+    return rows.map((r) => ({
+      id: r.id,
+      medicationId: r.medicationId,
+      date: r.date,
+      doseIndex: r.doseIndex ?? 0,
+      scheduledTime: r.scheduledTime || undefined,
+      time: r.time || undefined,
+      status: r.status as 'taken' | 'skipped',
+      takenAt: r.takenAt,
+    }));
+  },
+
+  async saveMedicationLog(log: MedicationLog): Promise<void> {
+    const id = log.id || `mlog_${log.medicationId}_${log.date}_${log.doseIndex ?? 0}`;
+    const row: InsertMedicationLogRow = {
+      id,
+      medicationId: log.medicationId,
+      date: log.date,
+      doseIndex: log.doseIndex ?? 0,
+      scheduledTime: log.scheduledTime || null,
+      time: log.time || null,
+      status: log.status === 'skipped' ? 'skipped' : 'taken',
+      takenAt: log.takenAt || Date.now(),
+    };
+
+    await db.insert(medicationLogs).values(row).onConflictDoUpdate({
+      target: medicationLogs.id,
+      set: {
+        medicationId: row.medicationId,
+        date: row.date,
+        doseIndex: row.doseIndex,
+        scheduledTime: row.scheduledTime,
+        time: row.time,
+        status: row.status,
+        takenAt: row.takenAt,
+      },
+    });
+  },
+
+  async clearAll(): Promise<void> {
+    await db.delete(medicationLogs);
+    await db.delete(medications);
   },
 };

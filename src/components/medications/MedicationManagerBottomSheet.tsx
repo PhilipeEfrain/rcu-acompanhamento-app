@@ -10,16 +10,18 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
+  CalendarCheck,
   Clock,
   Edit3,
-  Pill,
   PlayCircle,
   Plus,
   PowerOff,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react-native';
 import { Medication } from '../../domain/medications/types';
+import { calculatePhaseProgress } from '../../domain/medications/evolutionCalculator';
 
 interface MedicationManagerBottomSheetProps {
   visible: boolean;
@@ -70,7 +72,7 @@ export const MedicationManagerBottomSheet: React.FC<MedicationManagerBottomSheet
           <View style={styles.header}>
             <View style={styles.titleRow}>
               <View style={styles.iconCircle}>
-                <Pill size={20} color="#7B61FF" />
+                <CalendarCheck size={20} color="#7B61FF" />
               </View>
               <View style={styles.titleTextContainer}>
                 <Text style={styles.title}>{t('manager.title')}</Text>
@@ -157,6 +159,45 @@ export const MedicationManagerBottomSheet: React.FC<MedicationManagerBottomSheet
                         </View>
                       ) : null}
                     </View>
+
+                    {/* Phase Progress Badge (if startDate is set) */}
+                    {(() => {
+                      const progress = calculatePhaseProgress(med);
+                      if (!progress) return null;
+                      const phaseLabel = t(`form.phases.${progress.phaseType}`);
+                      const progressText = progress.durationDays
+                        ? progress.isCompleted
+                          ? t('progress.completed', { total: progress.durationDays })
+                          : t('progress.dayOfTotal', {
+                              current: progress.currentDay,
+                              total: progress.durationDays,
+                            })
+                        : progress.daysElapsed === 0
+                          ? t('progress.startedToday')
+                          : t('progress.daysElapsed', { count: progress.daysElapsed });
+
+                      return (
+                        <View
+                          style={[
+                            styles.progressBadge,
+                            progress.isCompleted && styles.progressBadgeCompleted,
+                          ]}
+                        >
+                          <Sparkles
+                            size={11}
+                            color={progress.isCompleted ? '#059669' : '#6D28D9'}
+                          />
+                          <Text
+                            style={[
+                              styles.progressBadgeText,
+                              progress.isCompleted && styles.progressBadgeTextCompleted,
+                            ]}
+                          >
+                            {progressText} • {phaseLabel}
+                          </Text>
+                        </View>
+                      );
+                    })()}
 
                     {med.instructions && (
                       <Text style={styles.instructionsText}>
@@ -394,5 +435,27 @@ const styles = StyleSheet.create({
     color: '#64748B',
     fontStyle: 'italic',
     marginTop: 2,
+  },
+  progressBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    backgroundColor: '#F3E8FF',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    marginTop: 4,
+  },
+  progressBadgeCompleted: {
+    backgroundColor: '#ECFDF5',
+  },
+  progressBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#6D28D9',
+  },
+  progressBadgeTextCompleted: {
+    color: '#059669',
   },
 });

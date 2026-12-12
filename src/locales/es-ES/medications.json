@@ -40,8 +40,42 @@
     "instructionsPlaceholder": "Ej: Tomar con agua por la mañana",
     "quickSuggestions": "Sugerencias de rutina:",
     "saveButton": "Guardar Recordatorio",
+    "saving": "Guardando...",
+    "saveError": "No se pudo guardar el recordatorio.",
     "cancel": "Cancelar",
-    "validationError": "Por favor, completa el nombre del recordatorio."
+    "validationError": "Por favor, completa el nombre del recordatorio.",
+    "cycleSectionTitle": "Seguimiento y Fase (Opcional)",
+    "cycleSectionHelper": "Indica cuándo empezaste para seguir tu evolución en el Historial.",
+    "startDateLabel": "Fecha de Inicio",
+    "startDatePlaceholder": "DD/MM/AAAA",
+    "startDateToday": "Hoy",
+    "startDateWeekAgo": "Hace 7 días",
+    "startDateMonthAgo": "Hace 30 días",
+    "startDateClear": "Limpiar",
+    "startDateInvalid": "Ingresa una fecha válida en formato DD/MM/AAAA (hoy o anterior).",
+    "phaseLabel": "Fase de la Rutina",
+    "phases": {
+      "initial": "Fase Inicial",
+      "continuous": "Fase Continua"
+    },
+    "durationLabel": "Duración Prevista (Opcional)",
+    "durationPlaceholder": "Ej: 14 (vacío = continuo)",
+    "durationUnits": {
+      "days": "Días",
+      "weeks": "Semanas"
+    }
+  },
+  "progress": {
+    "dayOfTotal": "Día {{current}} de {{total}}",
+    "daysElapsed": "Hace {{count}} días",
+    "startedToday": "Iniciado hoy",
+    "completed": "Plazo completado ({{total}}d)"
+  },
+  "notifications": {
+    "channelName": "Recordatorios de la Rutina",
+    "reminderTitle": "Recordatorio de la Rutina",
+    "reminderBody": "{{name}} — horario programado: {{time}}",
+    "markTakenAction": "Marcar como completado"
   },
   "manager": {
     "title": "Gestor de Recordatorios",

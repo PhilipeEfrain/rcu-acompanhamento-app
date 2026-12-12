@@ -6,6 +6,8 @@ export type MedicationFrequency =
   | 'biweekly'
   | 'every_eight_weeks';
 
+export type MedicationPhaseType = 'initial' | 'continuous';
+
 export interface Medication {
   id: string;
   name: string;
@@ -15,6 +17,9 @@ export interface Medication {
   time?: string; // Legacy fallback
   instructions?: string;
   active: boolean;
+  startDate?: string; // YYYY-MM-DD (supports retroactive start dates)
+  phaseType?: MedicationPhaseType;
+  durationDays?: number | null;
   createdAt: number;
 }
 
