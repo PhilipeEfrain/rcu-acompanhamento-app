@@ -13,7 +13,6 @@ Descrição: Guardrails globais de conformidade para Conta Pessoal na Google Pla
 - **Documentação Alinhada:** `README.md` e `docs/STORE_LISTING_ASO.md` devem refletir a stack real (Expo SDK 58 / RN 0.88 / React 19.3) e os textos aprovados para Conta PF na Play Store.
 
 ## Divergências Conhecidas (Self-Healing Pendente)
-- **[CRÍTICO]** `MedicationModal.tsx` contém sugestões hardcoded de fármacos (`Mesalazina`, `Azatioprina`, `Infliximabe`, `Vedolizumabe`, `Prednisona`) + `'Salvando...'`.
 - `src/locales/*/crisisFeedback.json` ainda cita *"gastroenterologista"*, *"anti-inflamatórios comuns (AINEs)"* e *"prescrito pelo seu médico"*.
 - `reportGenerator.ts`, `App.tsx`, `biometricService.ts` e `SettingsScreen.tsx` contêm strings hardcoded em pt-BR (incluindo `"Alto / Ansiedade"` no PDF).
 - `docs/STORE_LISTING_ASO.md` e `README.md` estão desatualizados frente à v1.0.6 e Expo SDK 58.

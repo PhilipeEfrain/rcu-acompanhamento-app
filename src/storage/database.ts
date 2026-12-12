@@ -38,6 +38,9 @@ expoDb.execSync(`
     times TEXT,
     instructions TEXT,
     active INTEGER NOT NULL DEFAULT 1,
+    start_date TEXT,
+    phase_type TEXT,
+    duration_days INTEGER,
     created_at INTEGER NOT NULL
   );
 
@@ -68,6 +71,9 @@ const migrations = [
   'ALTER TABLE daily_symptom_logs ADD COLUMN has_extreme_fatigue INTEGER;',
   'ALTER TABLE daily_symptom_logs ADD COLUMN has_tachycardia INTEGER;',
   'ALTER TABLE medications ADD COLUMN times TEXT;',
+  'ALTER TABLE medications ADD COLUMN start_date TEXT;',
+  'ALTER TABLE medications ADD COLUMN phase_type TEXT;',
+  'ALTER TABLE medications ADD COLUMN duration_days INTEGER;',
 ];
 
 for (const sql of migrations) {

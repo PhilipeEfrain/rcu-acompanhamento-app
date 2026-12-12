@@ -3,7 +3,7 @@ import { StyleSheet, View, AppState, AppStateStatus } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import './src/locales/i18n';
+import i18n from './src/locales/i18n';
 
 import { DailyLogScreen } from './src/screens/DailyLogScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
@@ -12,23 +12,101 @@ import { BottomTabBar, AppTab } from './src/components/navigation/BottomTabBar';
 import { PrivacyShieldOverlay } from './src/components/security/PrivacyShieldOverlay';
 import { BiometricLockScreen } from './src/components/security/BiometricLockScreen';
 import { biometricService } from './src/security/biometricService';
+import { useSymptomStore } from './src/store/useSymptomStore';
+import { useMedicationStore } from './src/store/useMedicationStore';
+import { getLocalDateString } from './src/domain/health/dateUtils';
+import {
+  QUICK_ACTION_IDS,
+  QuickActionId,
+  getInitialQuickAction,
+  registerQuickActions,
+  subscribeQuickActions,
+} from './src/services/quickActionsService';
+import {
+  configureRoutineNotifications,
+  subscribeRoutineNotificationResponses,
+  syncRoutineNotifications,
+} from './src/services/routineNotificationService';
 
 function MainApp() {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<AppTab>('today');
   const [isShieldVisible, setIsShieldVisible] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
+  const [isAuthChecked, setIsAuthChecked] = useState(false);
+  const [pendingQuickAction, setPendingQuickAction] = useState<QuickActionId | null>(null);
 
   // Check biometrics lock on startup
   useEffect(() => {
     async function checkLockOnStart() {
-      const isEnabled = await biometricService.isBiometricsEnabled();
-      if (isEnabled) {
-        setIsLocked(true);
+      try {
+        const isEnabled = await biometricService.isBiometricsEnabled();
+        if (isEnabled) {
+          setIsLocked(true);
+        }
+      } finally {
+        setIsAuthChecked(true);
       }
     }
     checkLockOnStart();
   }, []);
+
+  // Register App Shortcuts & listen to cold/warm quick actions (App Shortcuts + Android Quick Tile)
+  useEffect(() => {
+    let isMounted = true;
+
+    registerQuickActions();
+
+    getInitialQuickAction().then((initialAction) => {
+      if (isMounted && initialAction) {
+        setPendingQuickAction(initialAction);
+      }
+    });
+
+    const unsubscribeActions = subscribeQuickActions((actionId) => {
+      setPendingQuickAction(actionId);
+    });
+
+    const handleLanguageChanged = () => {
+      registerQuickActions();
+      configureRoutineNotifications();
+      syncRoutineNotifications(useMedicationStore.getState().medications);
+    };
+    i18n.on('languageChanged', handleLanguageChanged);
+
+    configureRoutineNotifications();
+    const unsubscribeNotifications = subscribeRoutineNotificationResponses(async () => {
+      const { activeDate, loadDailyItems } = useMedicationStore.getState();
+      await loadDailyItems(activeDate || getLocalDateString());
+    });
+
+    return () => {
+      isMounted = false;
+      unsubscribeActions();
+      unsubscribeNotifications();
+      i18n.off('languageChanged', handleLanguageChanged);
+    };
+  }, []);
+
+  // Execute queued quick action ONLY after biometric check passes and app is unlocked
+  useEffect(() => {
+    if (!isAuthChecked || isLocked || !pendingQuickAction) {
+      return;
+    }
+
+    const actionToRun = pendingQuickAction;
+    setPendingQuickAction(null);
+    setActiveTab('today');
+
+    const { startNewEntry, submitQuickRepeatLatest } = useSymptomStore.getState();
+    if (actionToRun === QUICK_ACTION_IDS.NEW_ENTRY) {
+      startNewEntry(getLocalDateString());
+    } else if (actionToRun === QUICK_ACTION_IDS.REPEAT_LAST) {
+      submitQuickRepeatLatest().catch(() => {
+        startNewEntry(getLocalDateString());
+      });
+    }
+  }, [isAuthChecked, isLocked, pendingQuickAction]);
 
   // Monitor AppState for Privacy Shield & Biometric Lock on backgrounding
   useEffect(() => {

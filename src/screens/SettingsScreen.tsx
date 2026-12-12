@@ -17,6 +17,7 @@ import {
   Fingerprint,
   EyeOff,
   Download,
+  Upload,
   Trash2,
   Heart,
   CheckCircle,
@@ -27,6 +28,15 @@ import {
 } from 'lucide-react-native';
 import { biometricService } from '../security/biometricService';
 import { symptomRepository } from '../storage/symptomRepository';
+import { medicationRepository } from '../storage/medicationRepository';
+import {
+  exportBackupJson,
+  pickAndParseBackupFile,
+  restoreBackupData,
+} from '../services/backupService';
+import { syncRoutineNotifications } from '../services/routineNotificationService';
+import { useSymptomStore } from '../store/useSymptomStore';
+import { getLocalDateString } from '../domain/health/dateUtils';
 import { ExportPdfBottomSheet } from '../components/history/ExportPdfBottomSheet';
 import { MedicationManagerBottomSheet } from '../components/medications/MedicationManagerBottomSheet';
 import { MedicationModal } from '../components/medications/MedicationModal';
@@ -36,7 +46,7 @@ import { TipJarBottomSheet } from '../components/support/TipJarBottomSheet';
 import { useMedicationStore } from '../store/useMedicationStore';
 
 export const SettingsScreen: React.FC = () => {
-  const { t, i18n } = useTranslation(['settings', 'clinicalReport', 'medications', 'careGuide', 'bristolGuide', 'tipJar']);
+  const { t, i18n } = useTranslation(['settings', 'common', 'clinicalReport', 'medications', 'careGuide', 'bristolGuide', 'tipJar']);
   const insets = useSafeAreaInsets();
   const [biometricsEnabled, setBiometricsEnabled] = useState(false);
   const [biometricsAvailable, setBiometricsAvailable] = useState(false);
@@ -98,37 +108,78 @@ export const SettingsScreen: React.FC = () => {
 
   const handleExportData = async () => {
     try {
-      const logs = await symptomRepository.getAllLogs();
-      const exportJson = JSON.stringify(logs, null, 2);
-
-      if (Platform.OS === 'web') {
-        const blob = new Blob([exportJson], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `rcu_care_backup_${new Date().toISOString().split('T')[0]}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-      } else {
-        Alert.alert('Backup JSON', `Total de registros exportados: ${logs.length}`);
-      }
+      await exportBackupJson(t('settings:exportDataTitle'));
     } catch {
-      Alert.alert(t('common:error', { defaultValue: 'Erro' }), 'Falha ao exportar registros.');
+      Alert.alert(t('common:error'), t('settings:exportDataError'));
+    }
+  };
+
+  const handleImportData = async () => {
+    try {
+      const parsed = await pickAndParseBackupFile();
+      if (!parsed) return;
+
+      const executeRestore = async (mode: 'merge' | 'replace') => {
+        try {
+          await restoreBackupData(parsed, mode);
+          Alert.alert(t('common:success'), t('settings:importSuccess'));
+        } catch {
+          Alert.alert(t('common:error'), t('settings:importError'));
+        }
+      };
+
+      Alert.alert(
+        t('settings:importPreviewTitle'),
+        t('settings:importPreviewMessage', {
+          symptoms: parsed.dailySymptomLogs.length,
+          medications: parsed.medications.length,
+          medicationLogs: parsed.medicationLogs.length,
+        }),
+        [
+          { text: t('common:cancel'), style: 'cancel' },
+          {
+            text: t('settings:importMerge'),
+            onPress: () => {
+              executeRestore('merge');
+            },
+          },
+          {
+            text: t('settings:importReplace'),
+            style: 'destructive',
+            onPress: () => {
+              executeRestore('replace');
+            },
+          },
+        ]
+      );
+    } catch (error) {
+      const isInvalidFormat =
+        error instanceof Error && error.message === 'INVALID_BACKUP_FORMAT';
+      Alert.alert(
+        t('common:error'),
+        isInvalidFormat ? t('settings:importInvalidError') : t('settings:importError')
+      );
     }
   };
 
   const handleWipeData = () => {
     Alert.alert(
-      t('wipeConfirmTitle'),
-      t('wipeConfirmMessage'),
+      t('settings:wipeConfirmTitle'),
+      t('settings:wipeConfirmMessage'),
       [
-        { text: t('common:cancel', { defaultValue: 'Cancelar' }), style: 'cancel' },
+        { text: t('common:cancel'), style: 'cancel' },
         {
-          text: t('wipeDataTitle'),
+          text: t('settings:wipeDataTitle'),
           style: 'destructive',
           onPress: async () => {
             await symptomRepository.clearAll();
-            Alert.alert(t('common:success', { defaultValue: 'Sucesso' }), t('wipeSuccess'));
+            await medicationRepository.clearAll();
+            const today = getLocalDateString();
+            await useSymptomStore.getState().loadDateData(today);
+            await useMedicationStore.getState().loadMedications();
+            await useMedicationStore.getState().loadDailyItems(today);
+            await syncRoutineNotifications([]);
+            Alert.alert(t('common:success'), t('settings:wipeSuccess'));
           },
         },
       ]
@@ -348,6 +399,21 @@ export const SettingsScreen: React.FC = () => {
               <Text style={styles.actionDesc}>{t('settings:exportDataDesc')}</Text>
             </View>
             <Download size={18} color="#8E63B8" />
+          </TouchableOpacity>
+
+          {/* Import JSON */}
+          <TouchableOpacity
+            style={styles.actionRow}
+            onPress={handleImportData}
+            activeOpacity={0.7}
+          >
+            <View style={styles.actionInfo}>
+              <Text style={[styles.actionTitle, { color: '#7B61FF', fontWeight: '700' }]}>
+                {t('settings:importDataTitle')}
+              </Text>
+              <Text style={styles.actionDesc}>{t('settings:importDataDesc')}</Text>
+            </View>
+            <Upload size={18} color="#7B61FF" />
           </TouchableOpacity>
 
           {/* Wipe Data */}

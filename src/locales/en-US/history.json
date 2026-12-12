@@ -22,6 +22,7 @@
     "remission": "Stable / Comfortable",
     "mild": "Mild Discomfort",
     "flare": "Notable Discomfort",
+    "routineTaken": "Routine active / completed",
     "unlogged": "No records"
   },
   "trendChart": {
@@ -29,6 +30,20 @@
     "subtitle": "Visualize daily frequency and fluctuations over time",
     "target": "Usual target (≤ 2/day)",
     "empty": "Not enough records in this period"
+  },
+  "routineEvolution": {
+    "title": "Routine Progress",
+    "subtitle": "Objective comparison before and after your start date",
+    "startedOn": "Started: {{date}}",
+    "beforeLabel": "Before (up to 30d)",
+    "afterLabel": "Since start",
+    "avgMovements": "Avg/day",
+    "avgPain": "Avg pain",
+    "stableDays": "Stable days",
+    "noBeforeData": "No records before the start date to compare.",
+    "noAfterData": "No records logged since the start date yet.",
+    "recordedDays": "{{count}} logged day",
+    "recordedDays_other": "{{count}} logged days"
   },
   "metrics": {
     "bristol": "Bristol",

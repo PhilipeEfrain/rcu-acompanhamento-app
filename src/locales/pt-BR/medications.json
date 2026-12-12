@@ -40,8 +40,42 @@
     "instructionsPlaceholder": "Ex: Tomar com água pela manhã",
     "quickSuggestions": "Sugestões de rotina:",
     "saveButton": "Salvar Lembrete",
+    "saving": "Salvando...",
+    "saveError": "Não foi possível salvar o lembrete.",
     "cancel": "Cancelar",
-    "validationError": "Por favor, preencha o nome do lembrete."
+    "validationError": "Por favor, preencha o nome do lembrete.",
+    "cycleSectionTitle": "Acompanhamento & Fase (Opcional)",
+    "cycleSectionHelper": "Informe quando começou para acompanhar sua evolução no Histórico.",
+    "startDateLabel": "Data de Início",
+    "startDatePlaceholder": "DD/MM/AAAA",
+    "startDateToday": "Hoje",
+    "startDateWeekAgo": "Há 7 dias",
+    "startDateMonthAgo": "Há 30 dias",
+    "startDateClear": "Limpar",
+    "startDateInvalid": "Informe uma data válida no formato DD/MM/AAAA (igual ou anterior a hoje).",
+    "phaseLabel": "Fase da Rotina",
+    "phases": {
+      "initial": "Fase Inicial",
+      "continuous": "Fase Contínua"
+    },
+    "durationLabel": "Duração Prevista (Opcional)",
+    "durationPlaceholder": "Ex: 14 (vazio = contínuo)",
+    "durationUnits": {
+      "days": "Dias",
+      "weeks": "Semanas"
+    }
+  },
+  "progress": {
+    "dayOfTotal": "Dia {{current}} de {{total}}",
+    "daysElapsed": "Há {{count}} dias",
+    "startedToday": "Iniciado hoje",
+    "completed": "Prazo concluído ({{total}}d)"
+  },
+  "notifications": {
+    "channelName": "Lembretes da Rotina",
+    "reminderTitle": "Lembrete da Rotina",
+    "reminderBody": "{{name}} — horário programado: {{time}}",
+    "markTakenAction": "Marcar como concluído"
   },
   "manager": {
     "title": "Gerenciador de Lembretes",

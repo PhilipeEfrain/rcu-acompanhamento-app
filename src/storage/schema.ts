@@ -39,6 +39,9 @@ export const medications = sqliteTable('medications', {
   times: text('times'), // JSON array of times e.g. '["08:00", "14:00", "20:00"]'
   instructions: text('instructions'),
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  startDate: text('start_date'), // Format YYYY-MM-DD
+  phaseType: text('phase_type'), // 'initial' | 'continuous'
+  durationDays: integer('duration_days'), // Planned duration in days (null = ongoing)
   createdAt: integer('created_at').notNull(),
 });
 

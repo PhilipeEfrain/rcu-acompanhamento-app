@@ -2,6 +2,7 @@
   "expo": {
     "name": "RCU Acompanhamento",
     "slug": "rcu-acompanhamento",
+    "scheme": "rcu-acompanhamento",
     "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -26,7 +27,8 @@
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT"
       ],
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -55,7 +57,10 @@
             "extraProguardRules": "-keep class com.swmansion.reanimated.** { *; }\n-keep class com.facebook.react.turbomodule.** { *; }"
           }
         }
-      ]
+      ],
+      "expo-quick-actions",
+      "expo-notifications",
+      "./plugins/withQuickSettingsTile"
     ],
     "extra": {
       "eas": {

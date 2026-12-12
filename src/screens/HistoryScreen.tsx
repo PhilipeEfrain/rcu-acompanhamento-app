@@ -2,14 +2,18 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, View, Text, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ShieldAlert, Sparkles, AlertCircle, Activity, FileSpreadsheet } from 'lucide-react-native';
+import { ShieldAlert, Sparkles, AlertCircle, Activity, FileSpreadsheet, Check } from 'lucide-react-native';
 import { symptomRepository, MonthlyStats } from '../storage/symptomRepository';
+import { medicationRepository } from '../storage/medicationRepository';
 import { DailySymptomEntry } from '../domain/health/types';
+import { Medication } from '../domain/medications/types';
+import { shiftLocalDate } from '../domain/medications/evolutionCalculator';
 import { FloCalendar } from '../components/history/FloCalendar';
 import { DayDetailCard } from '../components/history/DayDetailCard';
 import { EmotionalSupportCard } from '../components/feedback/EmotionalSupportCard';
 import { ExportPdfBottomSheet } from '../components/history/ExportPdfBottomSheet';
 import { SymptomTrendChart } from '../components/history/SymptomTrendChart';
+import { RoutineEvolutionCard } from '../components/history/RoutineEvolutionCard';
 import { useSymptomStore } from '../store/useSymptomStore';
 import { getLocalDateString } from '../domain/health/dateUtils';
 
@@ -23,6 +27,9 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(() => getLocalDateString());
   const [monthlyLogs, setMonthlyLogs] = useState<DailySymptomEntry[]>([]);
+  const [allLogs, setAllLogs] = useState<DailySymptomEntry[]>([]);
+  const [medications, setMedications] = useState<Medication[]>([]);
+  const [routineDates, setRoutineDates] = useState<Set<string>>(() => new Set());
   const [selectedDayLogs, setSelectedDayLogs] = useState<DailySymptomEntry[]>([]);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [stats, setStats] = useState<MonthlyStats>({
@@ -39,11 +46,43 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday 
     const month = date.getMonth() + 1;
 
     try {
-      const logs = await symptomRepository.getLogsForMonth(year, month);
-      const monthStats = await symptomRepository.getMonthStats(year, month);
+      const [logs, monthStats, fullLogs, meds, takenDates] = await Promise.all([
+        symptomRepository.getLogsForMonth(year, month),
+        symptomRepository.getMonthStats(year, month),
+        symptomRepository.getAllLogs(),
+        medicationRepository.getAllMedications(),
+        medicationRepository.getTakenDatesForMonth(year, month),
+      ]);
 
       setMonthlyLogs(logs);
       setStats(monthStats);
+      setAllLogs(fullLogs);
+      setMedications(meds);
+
+      // Build set of dates with routine taken logs OR active cycle coverage in this month
+      const datesSet = new Set<string>(takenDates);
+      const todayStr = getLocalDateString();
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const monthStr = month < 10 ? `0${month}` : `${month}`;
+
+      const activeTrackedMeds = meds.filter((m) => m.active && Boolean(m.startDate));
+      for (const med of activeTrackedMeds) {
+        if (!med.startDate) continue;
+        const cycleEnd =
+          med.durationDays && med.durationDays > 0
+            ? shiftLocalDate(med.startDate, med.durationDays - 1)
+            : todayStr;
+        const effectiveEnd = cycleEnd < todayStr ? cycleEnd : todayStr;
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dayStr = d < 10 ? `0${d}` : `${d}`;
+          const iso = `${year}-${monthStr}-${dayStr}`;
+          if (iso >= med.startDate && iso <= effectiveEnd) {
+            datesSet.add(iso);
+          }
+        }
+      }
+      setRoutineDates(datesSet);
 
       // Filter logs for currently selected date
       const activeLogs = logs.filter((l) => l.date === selectedDate);
@@ -166,6 +205,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday 
           currentDate={currentDate}
           selectedDate={selectedDate}
           logs={monthlyLogs}
+          routineDates={routineDates}
           onSelectDate={setSelectedDate}
           onPrevMonth={handlePrevMonth}
           onNextMonth={handleNextMonth}
@@ -187,6 +227,12 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday 
               <View style={[styles.legendDot, { backgroundColor: '#D85A7F' }]} />
               <Text style={styles.legendText}>{t('legend.flare')}</Text>
             </View>
+            <View style={styles.legendItem}>
+              <View style={styles.legendCheckDot}>
+                <Check size={8} color="#FFFFFF" strokeWidth={3} />
+              </View>
+              <Text style={styles.legendText}>{t('legend.routineTaken')}</Text>
+            </View>
           </View>
         </View>
 
@@ -198,6 +244,9 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday 
           onSelectDate={setSelectedDate}
           style={{ marginBottom: 16 }}
         />
+
+        {/* Routine Cycles & Before vs After Evolution Card */}
+        <RoutineEvolutionCard medications={medications} allLogs={allLogs} />
 
         {/* Selected Day Details with multiple bowel movement episodes */}
         <DayDetailCard
@@ -330,6 +379,14 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
+  },
+  legendCheckDot: {
+    width: 13,
+    height: 13,
+    borderRadius: 7,
+    backgroundColor: '#7B61FF',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   legendText: {
     fontSize: 12,

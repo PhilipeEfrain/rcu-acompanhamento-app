@@ -15,6 +15,7 @@
   },
   "generating": "Compiling PDF summary with care...",
   "generateButton": "Generate & Share PDF",
+  "includeRoutineToggle": "Include routine tracking & phases",
   "close": "Close",
   "errorGenerating": "An error occurred while generating the report. Please try again.",
   "pdf": {
@@ -39,6 +40,9 @@
     },
     "bristolTitle": "3. Stool Consistency Distribution (Bristol Scale)",
     "bloodTitle": "4. Bleeding Profile & Noted Details",
+    "routineCyclesTitle": "Routine Tracking & Phases",
+    "routineCycleStart": "Started: {{date}}",
+    "routineCycleBeforeAfter": "Before: {{beforeAvg}}/day (pain {{beforePain}}) → After: {{afterAvg}}/day (pain {{afterPain}})",
     "tableTitle": "5. Detailed Chronological Bowel Movement Log",
     "colDate": "Date",
     "colTime": "Time",

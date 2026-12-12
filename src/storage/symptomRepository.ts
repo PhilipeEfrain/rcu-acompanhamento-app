@@ -155,6 +155,39 @@ export const symptomRepository = {
     return evaluateDailySummary(date, logs);
   },
 
+  async getLatestLog(): Promise<DailySymptomEntry | null> {
+    const rows = await db
+      .select()
+      .from(dailySymptomLogs)
+      .orderBy(desc(dailySymptomLogs.date), desc(dailySymptomLogs.time), desc(dailySymptomLogs.createdAt))
+      .limit(1);
+
+    if (rows.length === 0) return null;
+    const r = rows[0];
+    return {
+      id: r.id,
+      date: r.date,
+      time: r.time || undefined,
+      bristolType: r.bristolType as BristolType,
+      bloodPresence: r.bloodPresence as BloodPresence,
+      painLevel: r.painLevel,
+      notes: r.notes || undefined,
+      severity: r.severity as CrisisSeverity,
+      createdAt: r.createdAt,
+      outputType: (r.outputType as OutputType) || undefined,
+      period: (r.period as TimePeriod) || undefined,
+      bloodAspect: (r.bloodAspect as BloodAspect) || undefined,
+      stressLevel: r.stressLevel ?? undefined,
+      hasClots: r.hasClots ?? undefined,
+      mucusPresence: (r.mucusPresence as MucusPresence) || undefined,
+      urgencyLevel: (r.urgencyLevel as UrgencyLevel) || undefined,
+      hasFever: r.hasFever ?? undefined,
+      hasDizziness: r.hasDizziness ?? undefined,
+      hasExtremeFatigue: r.hasExtremeFatigue ?? undefined,
+      hasTachycardia: r.hasTachycardia ?? undefined,
+    };
+  },
+
   async getRecentLogs(limit = 50): Promise<DailySymptomEntry[]> {
     const rows = await db
       .select()

@@ -40,8 +40,42 @@
     "instructionsPlaceholder": "E.g. Take with water in the morning",
     "quickSuggestions": "Routine Suggestions:",
     "saveButton": "Save Reminder",
+    "saving": "Saving...",
+    "saveError": "Could not save the reminder.",
     "cancel": "Cancel",
-    "validationError": "Please fill in the reminder name."
+    "validationError": "Please fill in the reminder name.",
+    "cycleSectionTitle": "Tracking & Phase (Optional)",
+    "cycleSectionHelper": "Add your start date to track your progress over time in History.",
+    "startDateLabel": "Start Date",
+    "startDatePlaceholder": "YYYY-MM-DD",
+    "startDateToday": "Today",
+    "startDateWeekAgo": "7 days ago",
+    "startDateMonthAgo": "30 days ago",
+    "startDateClear": "Clear",
+    "startDateInvalid": "Please enter a valid date (today or earlier).",
+    "phaseLabel": "Routine Phase",
+    "phases": {
+      "initial": "Initial Phase",
+      "continuous": "Continuous Phase"
+    },
+    "durationLabel": "Planned Duration (Optional)",
+    "durationPlaceholder": "E.g. 14 (blank = ongoing)",
+    "durationUnits": {
+      "days": "Days",
+      "weeks": "Weeks"
+    }
+  },
+  "progress": {
+    "dayOfTotal": "Day {{current}} of {{total}}",
+    "daysElapsed": "{{count}} days active",
+    "startedToday": "Started today",
+    "completed": "Phase completed ({{total}}d)"
+  },
+  "notifications": {
+    "channelName": "Routine Reminders",
+    "reminderTitle": "Routine Reminder",
+    "reminderBody": "{{name}} — scheduled for {{time}}",
+    "markTakenAction": "Mark as done"
   },
   "manager": {
     "title": "Reminder Manager",

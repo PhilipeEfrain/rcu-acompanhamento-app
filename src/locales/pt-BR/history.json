@@ -22,6 +22,7 @@
     "remission": "Estável / Sem desconforto",
     "mild": "Desconforto Leve",
     "flare": "Desconforto Notável",
+    "routineTaken": "Rotina ativa / concluída",
     "unlogged": "Sem registro"
   },
   "trendChart": {
@@ -29,6 +30,20 @@
     "subtitle": "Visualize a frequência e variações no período",
     "target": "Frequência habitual (≤ 2/dia)",
     "empty": "Sem registros suficientes no período"
+  },
+  "routineEvolution": {
+    "title": "Evolução da Rotina",
+    "subtitle": "Comparativo objetivo antes e depois da data de início",
+    "startedOn": "Início: {{date}}",
+    "beforeLabel": "Antes (até 30d)",
+    "afterLabel": "A partir do início",
+    "avgMovements": "Média/dia",
+    "avgPain": "Dor média",
+    "stableDays": "Dias estáveis",
+    "noBeforeData": "Sem registros anteriores à data de início para comparar.",
+    "noAfterData": "Ainda sem registros a partir da data de início.",
+    "recordedDays": "{{count}} dia registrado",
+    "recordedDays_other": "{{count}} dias registrados"
   },
   "metrics": {
     "bristol": "Bristol",

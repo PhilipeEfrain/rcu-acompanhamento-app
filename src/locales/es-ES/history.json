@@ -22,6 +22,7 @@
     "remission": "Estable / Sin molestias",
     "mild": "Molestia Leve",
     "flare": "Molestia Notable",
+    "routineTaken": "Rutina activa / completada",
     "unlogged": "Sin registro"
   },
   "trendChart": {
@@ -29,6 +30,20 @@
     "subtitle": "Visualiza la frecuencia y variaciones en el período",
     "target": "Frecuencia habitual (≤ 2/día)",
     "empty": "Sin registros suficientes en el período"
+  },
+  "routineEvolution": {
+    "title": "Evolución de la Rutina",
+    "subtitle": "Comparativa objetiva antes y después de la fecha de inicio",
+    "startedOn": "Inicio: {{date}}",
+    "beforeLabel": "Antes (hasta 30d)",
+    "afterLabel": "Desde el inicio",
+    "avgMovements": "Media/día",
+    "avgPain": "Dolor medio",
+    "stableDays": "Días estables",
+    "noBeforeData": "Sin registros anteriores a la fecha de inicio para comparar.",
+    "noAfterData": "Aún sin registros desde la fecha de inicio.",
+    "recordedDays": "{{count}} día registrado",
+    "recordedDays_other": "{{count}} días registrados"
   },
   "metrics": {
     "bristol": "Bristol",

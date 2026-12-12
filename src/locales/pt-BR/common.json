@@ -22,5 +22,11 @@
     "mild_activity": "Desconforto Leve",
     "moderate_to_severe_flare": "Desconforto Moderado",
     "severe_emergency": "Sintomas Intensos"
+  },
+  "quickActions": {
+    "newEntryTitle": "Novo registro",
+    "newEntrySubtitle": "Abrir formulário de hoje",
+    "repeatLastTitle": "Repetir último",
+    "repeatLastSubtitle": "Registrar com data e hora atuais"
   }
 }
