@@ -13,18 +13,18 @@ Descrição: Aba Ajustes com seletor de idioma (pt-BR/en-US/es-ES), biometria, P
   - `BristolGuideBottomSheet` abre em modo consulta visual (4 filtros: `all`, `constipation`, `ideal`, `diarrhea`).
 - **Gestão de Dados (LGPD):**
   - **Exportar PDF:** Abre `ExportPdfBottomSheet`.
-  - **Backup JSON:** Deve exportar um arquivo `.json` real (incluindo registros + lembretes + logs de rotina) tanto na Web (download) quanto no Android/iOS (arquivo + `expo-sharing`), com previsão de fluxo de Restauração (Restore).
+  - **Backup Portátil & Restore (Mobile ↔ Web):** Deve exportar um arquivo real contendo as 3 tabelas (`daily_symptom_logs`, `medications`, `medication_logs`) tanto na Web (download) quanto no Android/iOS (arquivo + `expo-sharing`), com opção de **Backup Criptografado** (`AES-GCM` + senha/chave) e fluxo completo de **Restauração (Restore)** com *merge* idempotente por `id` (evitando duplicatas).
+  - **Lembrete Gentil de Backup (*Local Nudge*):** Rastrear localmente `lastBackupAt` e contagem de novos registros desde o último backup; após *N* dias ou *N* registros novos sem cópia, exibir um card/aviso discreto sugerindo salvar um backup com 1 toque.
   - **Apagar Todos os Dados:** Pede confirmação destrutiva (`Alert.alert`) e **deve limpar todas as 3 tabelas SQLite** (`daily_symptom_logs`, `medications`, `medication_logs`) + resetar stores em memória.
 - **Apoio Comunitário (`TipJarBottomSheet`):** Copia chave PIX de `APP_CONFIG.donations.pixKey` via `expo-clipboard` com feedback visual de 3s e abre links externos (Buy Me a Coffee / GitHub Sponsors) via `Linking.openURL`.
 
 ## Divergências Conhecidas (Self-Healing Pendente)
 - `handleLanguageChange` não persiste o idioma escolhido; ao reabrir o app, volta para o idioma do sistema.
-- `handleExportData` no Android/iOS apenas exibe um `Alert` com a contagem de registros (não grava nem compartilha arquivo `.json`, não inclui `medications`/`medication_logs` e não há Restore).
-- `handleWipeData` chama apenas `symptomRepository.clearAll()`, deixando `medications` e `medication_logs` no SQLite.
-- `handleExportData` contém strings hardcoded em pt-BR (`'Backup JSON'`, `'Total de registros exportados: ...'`, `'Falha ao exportar registros.'`).
 
 ## Mapa de Arquivos
 - `src/screens/SettingsScreen.tsx` -> Tela principal de ajustes, privacidade, dados, guias e apoio.
+- `src/components/settings/BackupRestoreModal.tsx` -> Modal de exportação (JSON ou criptografado) e restauração idempotente de backup.
+- `src/storage/backupService.ts` -> Serialização/criptografia de backup, parsing e *Local Nudge*.
 - `src/components/care-guide/CareGuideBottomSheet.tsx` -> Guia de Hábitos, Bem-Estar & Cidadania (5 abas).
 - `src/components/support/TipJarBottomSheet.tsx` -> Modal de apoio voluntário (PIX + links internacionais).
 - `src/config/appConfig.ts` -> Configuração centralizada de chave PIX e URLs de apoio.
