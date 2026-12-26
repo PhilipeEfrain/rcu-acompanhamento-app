@@ -17,6 +17,7 @@ import {
   Fingerprint,
   EyeOff,
   Download,
+  Upload,
   Trash2,
   Heart,
   CheckCircle,
@@ -24,9 +25,16 @@ import {
   CalendarCheck,
   BookOpen,
   Sparkles,
+  AlertTriangle,
 } from 'lucide-react-native';
+import { Modal } from 'react-native';
 import { biometricService } from '../security/biometricService';
+import { webKeyManager } from '../security/webKeyManager';
 import { symptomRepository } from '../storage/symptomRepository';
+import { medicationRepository } from '../storage/medicationRepository';
+import { webCryptoStorage } from '../storage/webCryptoStorage';
+import { shouldSuggestBackup } from '../storage/backupService';
+import { BackupRestoreModal } from '../components/settings/BackupRestoreModal';
 import { ExportPdfBottomSheet } from '../components/history/ExportPdfBottomSheet';
 import { MedicationManagerBottomSheet } from '../components/medications/MedicationManagerBottomSheet';
 import { MedicationModal } from '../components/medications/MedicationModal';
@@ -44,6 +52,9 @@ export const SettingsScreen: React.FC = () => {
   const [isCareGuideOpen, setIsCareGuideOpen] = useState(false);
   const [isBristolGuideOpen, setIsBristolGuideOpen] = useState(false);
   const [isTipJarOpen, setIsTipJarOpen] = useState(false);
+  const [backupModalMode, setBackupModalMode] = useState<'export' | 'restore' | null>(null);
+  const [showBackupNudge, setShowBackupNudge] = useState(false);
+  const [isWipeConfirmOpen, setIsWipeConfirmOpen] = useState(false);
 
   const {
     medications,
@@ -61,9 +72,19 @@ export const SettingsScreen: React.FC = () => {
     closeManager,
   } = useMedicationStore();
 
+  const refreshBackupNudge = React.useCallback(async () => {
+    try {
+      const logs = await symptomRepository.getAllLogs();
+      setShowBackupNudge(shouldSuggestBackup(logs.length));
+    } catch {
+      setShowBackupNudge(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadMedications();
-  }, [loadMedications]);
+    refreshBackupNudge();
+  }, [loadMedications, refreshBackupNudge]);
 
   useEffect(() => {
     async function loadBiometricsState() {
@@ -96,28 +117,34 @@ export const SettingsScreen: React.FC = () => {
     }
   };
 
-  const handleExportData = async () => {
-    try {
-      const logs = await symptomRepository.getAllLogs();
-      const exportJson = JSON.stringify(logs, null, 2);
+  const handleExportData = () => {
+    setBackupModalMode('export');
+  };
 
-      if (Platform.OS === 'web') {
-        const blob = new Blob([exportJson], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `rcu_care_backup_${new Date().toISOString().split('T')[0]}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-      } else {
-        Alert.alert('Backup JSON', `Total de registros exportados: ${logs.length}`);
-      }
-    } catch {
-      Alert.alert(t('common:error', { defaultValue: 'Erro' }), 'Falha ao exportar registros.');
+  const handleRestoreData = () => {
+    setBackupModalMode('restore');
+  };
+
+  const executeWipeAllData = async () => {
+    await symptomRepository.clearAll();
+    await medicationRepository.clearAll();
+    if (Platform.OS === 'web') {
+      await webCryptoStorage.clearAllStores();
+      webKeyManager.clearSecurityMeta();
+    }
+    await loadMedications();
+    setShowBackupNudge(false);
+    setIsWipeConfirmOpen(false);
+    if (Platform.OS !== 'web') {
+      Alert.alert(t('common:success', { defaultValue: 'Sucesso' }), t('wipeSuccess'));
     }
   };
 
   const handleWipeData = () => {
+    if (Platform.OS === 'web') {
+      setIsWipeConfirmOpen(true);
+      return;
+    }
     Alert.alert(
       t('wipeConfirmTitle'),
       t('wipeConfirmMessage'),
@@ -126,10 +153,7 @@ export const SettingsScreen: React.FC = () => {
         {
           text: t('wipeDataTitle'),
           style: 'destructive',
-          onPress: async () => {
-            await symptomRepository.clearAll();
-            Alert.alert(t('common:success', { defaultValue: 'Sucesso' }), t('wipeSuccess'));
-          },
+          onPress: executeWipeAllData,
         },
       ]
     );
@@ -320,6 +344,17 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.sectionTitle}>{t('settings:dataSection')}</Text>
           </View>
 
+          {showBackupNudge && (
+            <TouchableOpacity
+              style={styles.nudgeBanner}
+              onPress={handleExportData}
+              activeOpacity={0.8}
+            >
+              <AlertTriangle size={16} color="#92400E" />
+              <Text style={styles.nudgeBannerText}>{t('settings:backupNudgeText')}</Text>
+            </TouchableOpacity>
+          )}
+
           {/* Export Clinical PDF */}
           <TouchableOpacity
             style={styles.actionRow}
@@ -337,7 +372,7 @@ export const SettingsScreen: React.FC = () => {
             <FileSpreadsheet size={18} color="#7B61FF" />
           </TouchableOpacity>
 
-          {/* Export JSON */}
+          {/* Export Backup (JSON / Encrypted) */}
           <TouchableOpacity
             style={styles.actionRow}
             onPress={handleExportData}
@@ -348,6 +383,19 @@ export const SettingsScreen: React.FC = () => {
               <Text style={styles.actionDesc}>{t('settings:exportDataDesc')}</Text>
             </View>
             <Download size={18} color="#8E63B8" />
+          </TouchableOpacity>
+
+          {/* Restore Backup */}
+          <TouchableOpacity
+            style={styles.actionRow}
+            onPress={handleRestoreData}
+            activeOpacity={0.7}
+          >
+            <View style={styles.actionInfo}>
+              <Text style={styles.actionTitle}>{t('settings:restoreDataTitle')}</Text>
+              <Text style={styles.actionDesc}>{t('settings:restoreDataDesc')}</Text>
+            </View>
+            <Upload size={18} color="#8E63B8" />
           </TouchableOpacity>
 
           {/* Wipe Data */}
@@ -402,6 +450,46 @@ export const SettingsScreen: React.FC = () => {
         visible={isExportPdfOpen}
         onClose={() => setIsExportPdfOpen(false)}
       />
+
+      <BackupRestoreModal
+        visible={backupModalMode !== null}
+        initialMode={backupModalMode ?? 'export'}
+        onClose={() => setBackupModalMode(null)}
+        onDataChanged={() => {
+          loadMedications();
+          refreshBackupNudge();
+        }}
+      />
+
+      <Modal
+        visible={isWipeConfirmOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsWipeConfirmOpen(false)}
+      >
+        <View style={styles.wipeModalBackdrop}>
+          <View style={styles.wipeModalCard}>
+            <Text style={styles.wipeModalTitle}>{t('wipeConfirmTitle')}</Text>
+            <Text style={styles.wipeModalDesc}>{t('wipeConfirmMessage')}</Text>
+            <View style={styles.wipeModalActions}>
+              <TouchableOpacity
+                style={styles.wipeModalCancel}
+                onPress={() => setIsWipeConfirmOpen(false)}
+              >
+                <Text style={styles.wipeModalCancelText}>
+                  {t('common:cancel', { defaultValue: 'Cancelar' })}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.wipeModalConfirm}
+                onPress={executeWipeAllData}
+              >
+                <Text style={styles.wipeModalConfirmText}>{t('wipeDataTitle')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <TipJarBottomSheet
         visible={isTipJarOpen}
@@ -603,5 +691,76 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#702459',
     lineHeight: 18,
+  },
+  nudgeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  nudgeBannerText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#92400E',
+    lineHeight: 17,
+    fontWeight: '500',
+  },
+  wipeModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(17, 24, 39, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  wipeModalCard: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 22,
+  },
+  wipeModalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1E202B',
+    marginBottom: 8,
+  },
+  wipeModalDesc: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  wipeModalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+  },
+  wipeModalCancel: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+  },
+  wipeModalCancelText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  wipeModalConfirm: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: '#DC2626',
+  },
+  wipeModalConfirmText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });
