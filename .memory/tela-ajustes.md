@@ -13,7 +13,7 @@ Descrição: Aba Ajustes com seletor de idioma (pt-BR/en-US/es-ES), biometria, P
   - `BristolGuideBottomSheet` abre em modo consulta visual (4 filtros: `all`, `constipation`, `ideal`, `diarrhea`).
 - **Gestão de Dados (LGPD):**
   - **Exportar PDF:** Abre `ExportPdfBottomSheet`.
-  - **Backup JSON:** Deve exportar um arquivo `.json` real (incluindo registros + lembretes + logs de rotina) tanto na Web (download) quanto no Android/iOS (arquivo + `expo-sharing`), com previsão de fluxo de Restauração (Restore).
+  - **Backup JSON:** Deve exportar um arquivo `.json` real (incluindo registros + lembretes + logs de rotina no contrato `RcuBackupBundle`: `{ schemaVersion: 1, exportedAt, data: { daily_symptom_logs, medications, medication_logs } }`) tanto na Web (download) quanto no Android/iOS (arquivo + `expo-sharing`), com previsão de fluxo de Restauração (Restore). Fixture mock disponível em `src/__tests__/fixtures/rcu_care_backup_mock.json`.
   - **Apagar Todos os Dados:** Pede confirmação destrutiva (`Alert.alert`) e **deve limpar todas as 3 tabelas SQLite** (`daily_symptom_logs`, `medications`, `medication_logs`) + resetar stores em memória.
 - **Apoio Comunitário (`TipJarBottomSheet`):** Copia chave PIX de `APP_CONFIG.donations.pixKey` via `expo-clipboard` com feedback visual de 3s e abre links externos (Buy Me a Coffee / GitHub Sponsors) via `Linking.openURL`.
 
@@ -30,3 +30,4 @@ Descrição: Aba Ajustes com seletor de idioma (pt-BR/en-US/es-ES), biometria, P
 - `src/config/appConfig.ts` -> Configuração centralizada de chave PIX e URLs de apoio.
 - `src/components/daily-log/BristolGuideBottomSheet.tsx` -> Guia visual ilustrado da escala de consistência.
 - `src/components/history/ExportPdfBottomSheet.tsx` -> Modal de exportação de resumo PDF.
+- `src/__tests__/fixtures/rcu_care_backup_mock.json` -> Fixture mock de backup (`RcuBackupBundle` v1) para simulação de importação/restauração das 3 tabelas.
