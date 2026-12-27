@@ -52,6 +52,14 @@
     "instructionsLabel": "Instructions or Notes (Optional)",
     "instructionsPlaceholder": "E.g. Take with water in the morning",
     "quickSuggestions": "Routine Suggestions:",
+    "suggestions": {
+      "hydration": { "name": "Morning Hydration", "dosage": "500ml" },
+      "dailyRoutine": { "name": "Daily Routine", "dosage": "1x daily" },
+      "breaks": { "name": "Breaks & Wellness", "dosage": "3x daily" },
+      "weeklyCare": { "name": "Weekly Care", "dosage": "1x weekly" },
+      "fourWeeksCare": { "name": "4-Week Care", "dosage": "1 session" },
+      "eightWeeksCare": { "name": "8-Week Care", "dosage": "1 session" }
+    },
     "saveButton": "Save Reminder",
     "saving": "Saving...",
     "saveError": "Could not save the reminder.",
@@ -59,6 +67,7 @@
     "todayChip": "Today",
     "customDateChip": "Custom",
     "markTodayTakenLabel": "I already completed today's dose",
+    "markAllPastDaysTakenLabel": "Mark all previous days as completed",
     "cancel": "Cancel",
     "validationError": "Please fill in the reminder name."
   },

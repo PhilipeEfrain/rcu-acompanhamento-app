@@ -2,7 +2,12 @@ import { create } from 'zustand';
 import { Medication, DailyMedicationDoseItem, MedicationFrequency } from '../domain/medications/types';
 import { medicationRepository } from '../storage/medicationRepository';
 import { getLocalDateString } from '../domain/health/dateUtils';
-import { evaluateOverdueAndCompletedDates } from '../domain/medications/scheduleUtils';
+import {
+  addDaysToYmd,
+  evaluateOverdueAndCompletedDates,
+  getAnchorDate,
+  isScheduledForDate,
+} from '../domain/medications/scheduleUtils';
 import { syncMedicationNotifications } from '../services/notificationService';
 
 interface MedicationState {
@@ -35,6 +40,7 @@ interface MedicationState {
     time?: string;
     startDate?: string;
     markTodayTaken?: boolean;
+    markAllPastDaysTaken?: boolean;
     instructions?: string;
     active?: boolean;
   }) => Promise<void>;
@@ -146,6 +152,40 @@ export const useMedicationStore = create<MedicationState>((set, get) => ({
       });
 
       const today = getLocalDateString();
+      if (data.markAllPastDaysTaken) {
+        const anchorStr = getAnchorDate(saved);
+        const existingLogs = await medicationRepository.getAllMedicationLogs();
+        const takenKeys = new Set(
+          existingLogs
+            .filter((l) => l.medicationId === saved.id && l.status === 'taken')
+            .map((l) => `${l.date}_${l.doseIndex ?? 0}`)
+        );
+        const medTimes =
+          saved.times && saved.times.length > 0
+            ? saved.times
+            : [saved.time || '08:00'];
+
+        for (let offset = 1; offset <= 730; offset++) {
+          const pastDate = addDaysToYmd(today, -offset);
+          if (pastDate < anchorStr) break;
+          if (!isScheduledForDate(saved, pastDate, false)) continue;
+
+          for (let doseIdx = 0; doseIdx < medTimes.length; doseIdx++) {
+            if (takenKeys.has(`${pastDate}_${doseIdx}`)) continue;
+            await medicationRepository.saveMedicationLog({
+              id: `mlog_${saved.id}_${pastDate}_${doseIdx}`,
+              medicationId: saved.id,
+              date: pastDate,
+              doseIndex: doseIdx,
+              scheduledTime: medTimes[doseIdx],
+              time: medTimes[doseIdx],
+              status: 'taken',
+              takenAt: Date.now(),
+            });
+          }
+        }
+      }
+
       if (!data.id && data.markTodayTaken) {
         const scheduled = saved.times?.[0] || saved.time || '08:00';
         await medicationRepository.toggleMedicationDoseTaken(

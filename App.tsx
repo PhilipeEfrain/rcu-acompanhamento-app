@@ -153,45 +153,47 @@ function MainApp() {
   const canRenderAppContent = !isWeb || (!needsWebOnboarding && !isLocked);
 
   return (
-    <GestureHandlerRootView style={styles.container}>
-      {/* Barra de Área Segura Superior 100% Sólida e Opaca */}
-      <View style={[styles.topSafeAreaFill, { height: insets.top }]} />
+    <GestureHandlerRootView style={[styles.container, isWeb && styles.webOuterContainer]}>
+      <View style={[styles.appShell, isWeb && styles.webShell]}>
+        {/* Barra de Área Segura Superior 100% Sólida e Opaca */}
+        <View style={[styles.topSafeAreaFill, { height: insets.top }]} />
 
-      {isWeb && showEphemeralBanner && canRenderAppContent && (
-        <View style={styles.ephemeralBanner}>
-          <AlertTriangle size={16} color="#92400E" />
-          <Text style={styles.ephemeralBannerText}>{t('settings:webEphemeralWarning')}</Text>
-          <TouchableOpacity
-            onPress={() => setShowEphemeralBanner(false)}
-            accessibilityRole="button"
-            accessibilityLabel={t('common:close')}
-          >
-            <X size={16} color="#92400E" />
-          </TouchableOpacity>
-        </View>
-      )}
-
-      <View style={styles.content}>
-        {canRenderAppContent && (
-          <>
-            {activeTab === 'today' && (
-              <DailyLogScreen onNavigateToHistory={() => setActiveTab('history')} />
-            )}
-            {activeTab === 'history' && (
-              <HistoryScreen onNavigateToToday={() => setActiveTab('today')} />
-            )}
-            {activeTab === 'settings' && <SettingsScreen />}
-          </>
+        {isWeb && showEphemeralBanner && canRenderAppContent && (
+          <View style={styles.ephemeralBanner}>
+            <AlertTriangle size={16} color="#92400E" />
+            <Text style={styles.ephemeralBannerText}>{t('settings:webEphemeralWarning')}</Text>
+            <TouchableOpacity
+              onPress={() => setShowEphemeralBanner(false)}
+              accessibilityRole="button"
+              accessibilityLabel={t('common:close')}
+            >
+              <X size={16} color="#92400E" />
+            </TouchableOpacity>
+          </View>
         )}
+
+        <View style={styles.content}>
+          {canRenderAppContent && (
+            <>
+              {activeTab === 'today' && (
+                <DailyLogScreen onNavigateToHistory={() => setActiveTab('history')} />
+              )}
+              {activeTab === 'history' && (
+                <HistoryScreen onNavigateToToday={() => setActiveTab('today')} />
+              )}
+              {activeTab === 'settings' && <SettingsScreen />}
+            </>
+          )}
+        </View>
+
+        {/* Menu / Barra de Navegação Inferior Separada */}
+        {canRenderAppContent && (
+          <BottomTabBar activeTab={activeTab} onTabChange={setActiveTab} />
+        )}
+
+        {/* Barra de Área Segura Inferior 100% Sólida e Opaca (Não Transparente) */}
+        <View style={[styles.bottomSafeAreaFill, { height: insets.bottom }]} />
       </View>
-
-      {/* Menu / Barra de Navegação Inferior Separada */}
-      {canRenderAppContent && (
-        <BottomTabBar activeTab={activeTab} onTabChange={setActiveTab} />
-      )}
-
-      {/* Barra de Área Segura Inferior 100% Sólida e Opaca (Não Transparente) */}
-      <View style={[styles.bottomSafeAreaFill, { height: insets.bottom }]} />
 
       {/* Security Privacy Shield */}
       <PrivacyShieldOverlay visible={isShieldVisible} />
@@ -228,6 +230,22 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F8F9FE',
+  },
+  webOuterContainer: {
+    backgroundColor: '#EEF0F8',
+  },
+  appShell: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: '#F8F9FE',
+  },
+  webShell: {
+    maxWidth: 680,
+    alignSelf: 'center',
+    shadowColor: '#1E202B',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.06,
+    shadowRadius: 20,
   },
   topSafeAreaFill: {
     backgroundColor: '#F8F9FE',

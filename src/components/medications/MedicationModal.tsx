@@ -14,7 +14,12 @@ import { CalendarCheck, Check, Clock, Plus, Sparkles, X } from 'lucide-react-nat
 import { Medication, MedicationFrequency } from '../../domain/medications/types';
 import { getDefaultTimesForFrequency } from '../../storage/medicationRepository';
 import { getLocalDateString } from '../../domain/health/dateUtils';
-import { isDailyFrequency, MIN_ROUTINE_START_DATE } from '../../domain/medications/scheduleUtils';
+import {
+  addDaysToYmd,
+  getAnchorDate,
+  isDailyFrequency,
+  MIN_ROUTINE_START_DATE,
+} from '../../domain/medications/scheduleUtils';
 
 function ymdToDmy(ymd: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
@@ -57,48 +62,23 @@ interface MedicationModalProps {
     time?: string;
     startDate?: string;
     markTodayTaken?: boolean;
+    markAllPastDaysTaken?: boolean;
     instructions?: string;
   }) => Promise<void>;
   onClose: () => void;
 }
 
-const COMMON_SUGGESTIONS = [
-  {
-    name: 'Hidratação Matinal',
-    dosage: '500ml',
-    frequency: 'daily' as MedicationFrequency,
-    times: ['08:00'],
-  },
-  {
-    name: 'Rotina Diária',
-    dosage: '1x ao dia',
-    frequency: 'daily' as MedicationFrequency,
-    times: ['09:00'],
-  },
-  {
-    name: 'Pausas & Bem-estar',
-    dosage: '3x ao dia',
-    frequency: 'three_times_daily' as MedicationFrequency,
-    times: ['08:00', '14:00', '20:00'],
-  },
-  {
-    name: 'Cuidado Semanal',
-    dosage: '1x por semana',
-    frequency: 'weekly' as MedicationFrequency,
-    times: ['08:00'],
-  },
-  {
-    name: 'Cuidado Mensal (4 sem.)',
-    dosage: '1 aplicação',
-    frequency: 'every_four_weeks' as MedicationFrequency,
-    times: ['08:00'],
-  },
-  {
-    name: 'Cuidado a cada 8 sem.',
-    dosage: '1 aplicação',
-    frequency: 'every_eight_weeks' as MedicationFrequency,
-    times: ['08:00'],
-  },
+const COMMON_SUGGESTIONS: Array<{
+  key: string;
+  frequency: MedicationFrequency;
+  times: string[];
+}> = [
+  { key: 'hydration', frequency: 'daily', times: ['08:00'] },
+  { key: 'dailyRoutine', frequency: 'daily', times: ['09:00'] },
+  { key: 'breaks', frequency: 'three_times_daily', times: ['08:00', '14:00', '20:00'] },
+  { key: 'weeklyCare', frequency: 'weekly', times: ['08:00'] },
+  { key: 'fourWeeksCare', frequency: 'every_four_weeks', times: ['08:00'] },
+  { key: 'eightWeeksCare', frequency: 'every_eight_weeks', times: ['08:00'] },
 ];
 
 export const MedicationModal: React.FC<MedicationModalProps> = ({
@@ -120,6 +100,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
   );
   const [allowPastDays, setAllowPastDays] = useState(false);
   const [markTodayTaken, setMarkTodayTaken] = useState(false);
+  const [markAllPastDaysTaken, setMarkAllPastDaysTaken] = useState(false);
   const [times, setTimes] = useState<string[]>(['08:00']);
   const [instructions, setInstructions] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -162,6 +143,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
         Boolean(medication.startDate) || !isDailyFrequency(medication.frequency)
       );
       setMarkTodayTaken(false);
+      setMarkAllPastDaysTaken(false);
       setInstructions(medication.instructions || '');
     } else {
       setName('');
@@ -173,6 +155,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
       setCustomStartDateText(ymdToDmy(getLocalDateString()));
       setAllowPastDays(false);
       setMarkTodayTaken(false);
+      setMarkAllPastDaysTaken(false);
       setTimes(['08:00']);
       setInstructions('');
     }
@@ -203,15 +186,15 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
     setTimes(times.filter((_, idx) => idx !== index));
   };
 
-  const handleApplySuggestion = (sug: typeof COMMON_SUGGESTIONS[0]) => {
-    setName(sug.name);
-    setDosage(sug.dosage);
+  const handleApplySuggestion = (sug: (typeof COMMON_SUGGESTIONS)[number]) => {
+    setName(t(`form.suggestions.${sug.key}.name`));
+    setDosage(t(`form.suggestions.${sug.key}.dosage`));
     setFrequency(sug.frequency);
     setTimes(sug.times);
   };
 
   const handleSave = async () => {
-    if (!name.trim() || !dosage.trim()) {
+    if (!name.trim()) {
       Alert.alert(t('form.addTitle'), t('form.validationError'));
       return;
     }
@@ -252,6 +235,10 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
         time: cleanedTimes[0],
         startDate: resolvedStartDate,
         markTodayTaken: !medication && markTodayTaken,
+        markAllPastDaysTaken:
+          (allowPastDays || !isDailyFrequency(resolvedFrequency)) &&
+          startDateMode === 'custom' &&
+          markAllPastDaysTaken,
         instructions: instructions.trim() || undefined,
       });
       onClose();
@@ -317,7 +304,8 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
                       activeOpacity={0.7}
                     >
                       <Text style={styles.suggestionChipText}>
-                        {sug.name} {sug.dosage} ({sug.times.length}x)
+                        {t(`form.suggestions.${sug.key}.name`)}{' '}
+                        {t(`form.suggestions.${sug.key}.dosage`)} ({sug.times.length}x)
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -339,7 +327,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
 
             {/* Dosage Input */}
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>{t('form.dosageLabel')} *</Text>
+              <Text style={styles.label}>{t('form.dosageLabel')}</Text>
               <TextInput
                 style={styles.input}
                 placeholder={t('form.dosagePlaceholder')}
@@ -425,6 +413,8 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
                 style={styles.checkboxRow}
                 onPress={() => setAllowPastDays((prev) => !prev)}
                 activeOpacity={0.7}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: allowPastDays }}
               >
                 <View style={[styles.checkboxBox, allowPastDays && styles.checkboxBoxChecked]}>
                   {allowPastDays && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
@@ -472,15 +462,38 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
                     </TouchableOpacity>
                   </View>
                   {startDateMode === 'custom' && (
-                    <TextInput
-                      style={styles.input}
-                      placeholder={t('form.startDatePlaceholder')}
-                      placeholderTextColor="#94A3B8"
-                      keyboardType="numeric"
-                      value={customStartDateText}
-                      onChangeText={(val) => setCustomStartDateText(formatDmyInput(val))}
-                      maxLength={10}
-                    />
+                    <>
+                      <TextInput
+                        style={styles.input}
+                        placeholder={t('form.startDatePlaceholder')}
+                        placeholderTextColor="#94A3B8"
+                        keyboardType="numeric"
+                        value={customStartDateText}
+                        onChangeText={(val) => setCustomStartDateText(formatDmyInput(val))}
+                        maxLength={10}
+                      />
+                      <TouchableOpacity
+                        style={styles.checkboxRow}
+                        onPress={() => setMarkAllPastDaysTaken((prev) => !prev)}
+                        activeOpacity={0.7}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: markAllPastDaysTaken }}
+                      >
+                        <View
+                          style={[
+                            styles.checkboxBox,
+                            markAllPastDaysTaken && styles.checkboxBoxChecked,
+                          ]}
+                        >
+                          {markAllPastDaysTaken && (
+                            <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                          )}
+                        </View>
+                        <Text style={styles.checkboxLabel}>
+                          {t('form.markAllPastDaysTakenLabel')}
+                        </Text>
+                      </TouchableOpacity>
+                    </>
                   )}
                 </View>
               )}
@@ -490,6 +503,8 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
                   style={styles.checkboxRow}
                   onPress={() => setMarkTodayTaken((prev) => !prev)}
                   activeOpacity={0.7}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: markTodayTaken }}
                 >
                   <View style={[styles.checkboxBox, markTodayTaken && styles.checkboxBoxChecked]}>
                     {markTodayTaken && <Check size={12} color="#FFFFFF" strokeWidth={3} />}

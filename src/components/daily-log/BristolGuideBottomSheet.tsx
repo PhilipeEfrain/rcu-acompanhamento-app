@@ -304,10 +304,12 @@ export const BristolGuideBottomSheet: React.FC<BristolGuideBottomSheetProps> = (
               </TouchableOpacity>
             </ScrollView>
 
-            <View style={styles.promptBanner}>
-              <Sparkles size={14} color="#7B61FF" />
-              <Text style={styles.promptText}>{t('bristolGuide:selectPrompt')}</Text>
-            </View>
+            {onSelectType && (
+              <View style={styles.promptBanner}>
+                <Sparkles size={14} color="#7B61FF" />
+                <Text style={styles.promptText}>{t('bristolGuide:selectPrompt')}</Text>
+              </View>
+            )}
           </View>
 
           {/* Stool List */}

@@ -10,6 +10,7 @@
   "addNewMovement": "+ Log Bowel Movement",
   "entryNumber": "Bowel Movement #{{number}}",
   "entryTime": "Time: {{time}}",
+  "dailySummaryTitle_one": "Daily Summary ({{count}} bowel movement)",
   "dailySummaryTitle": "Daily Summary ({{count}} bowel movements)",
   "deletePromptTitle": "Delete this episode?",
   "deletePromptMessage": "This bowel movement record will be permanently removed.",

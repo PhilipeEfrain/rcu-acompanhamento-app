@@ -14,7 +14,10 @@
   "addPastLog": "Registrar ida ao banheiro",
   "futureDateNotice": "Não é possível registrar sintomas em datas futuras.",
   "futureDayDisabled": "Data futura indisponível para registro",
+  "prevMonth": "Mês anterior",
+  "nextMonth": "Próximo mês",
   "dayMovements": "Evacuações do Dia ({{count}})",
+  "movementsCount_one": "{{count}} evacuação",
   "movementsCount": "{{count}} evacuações",
   "addNewMovementForDay": "Nova Evacuação neste Dia",
   "legend": {

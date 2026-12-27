@@ -14,7 +14,10 @@
   "addPastLog": "Log bowel movement",
   "futureDateNotice": "You cannot log symptoms for future dates.",
   "futureDayDisabled": "Future date unavailable for logging",
+  "prevMonth": "Previous month",
+  "nextMonth": "Next month",
   "dayMovements": "Day's Bowel Movements ({{count}})",
+  "movementsCount_one": "{{count}} bowel movement",
   "movementsCount": "{{count}} bowel movements",
   "addNewMovementForDay": "+ New Bowel Movement for this Day",
   "legend": {

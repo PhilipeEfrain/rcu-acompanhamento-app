@@ -38,6 +38,7 @@ import { ExportPdfBottomSheet } from '../components/history/ExportPdfBottomSheet
 import { CareGuideBottomSheet } from '../components/care-guide/CareGuideBottomSheet';
 import { BristolGuideBottomSheet } from '../components/daily-log/BristolGuideBottomSheet';
 import { TipJarBottomSheet } from '../components/support/TipJarBottomSheet';
+import { WebSecurityOnboardingModal } from '../components/security/WebSecurityOnboardingModal';
 import { useMedicationStore } from '../store/useMedicationStore';
 import { persistLanguage, SupportedLanguage } from '../locales/i18n';
 
@@ -53,6 +54,7 @@ export const SettingsScreen: React.FC = () => {
   const [backupModalMode, setBackupModalMode] = useState<'export' | 'restore' | null>(null);
   const [showBackupNudge, setShowBackupNudge] = useState(false);
   const [isWipeConfirmOpen, setIsWipeConfirmOpen] = useState(false);
+  const [isWebPinSetupOpen, setIsWebPinSetupOpen] = useState(false);
 
   const refreshBackupNudge = React.useCallback(async () => {
     try {
@@ -83,6 +85,19 @@ export const SettingsScreen: React.FC = () => {
   };
 
   const handleToggleBiometrics = async (value: boolean) => {
+    if (Platform.OS === 'web') {
+      if (value && webKeyManager.getSecurityMode() !== 'protected') {
+        setIsWebPinSetupOpen(true);
+        return;
+      }
+      if (!value) {
+        webKeyManager.setupUnprotected();
+        setBiometricsEnabled(false);
+        return;
+      }
+      setBiometricsEnabled(true);
+      return;
+    }
     if (value) {
       const authenticated = await biometricService.authenticate(t('biometricsTitle'));
       if (authenticated) {
@@ -462,6 +477,15 @@ export const SettingsScreen: React.FC = () => {
         visible={isBristolGuideOpen}
         onClose={() => setIsBristolGuideOpen(false)}
       />
+
+      {Platform.OS === 'web' && isWebPinSetupOpen && (
+        <WebSecurityOnboardingModal
+          onComplete={() => {
+            setIsWebPinSetupOpen(false);
+            setBiometricsEnabled(webKeyManager.getSecurityMode() === 'protected');
+          }}
+        />
+      )}
     </View>
   );
 };

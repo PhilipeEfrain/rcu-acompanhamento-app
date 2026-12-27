@@ -97,6 +97,7 @@ export const symptomRepository = {
     await db.insert(dailySymptomLogs).values(row).onConflictDoUpdate({
       target: dailySymptomLogs.id,
       set: {
+        date: row.date,
         time: row.time,
         bristolType: row.bristolType,
         bloodPresence: row.bloodPresence,

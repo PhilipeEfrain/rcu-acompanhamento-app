@@ -105,7 +105,7 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
           style={styles.navButton}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Mês anterior"
+          accessibilityLabel={t("history:prevMonth")}
         >
           <ChevronLeft size={20} color="#8E63B8" />
         </TouchableOpacity>
@@ -119,7 +119,7 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
           style={styles.navButton}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Próximo mês"
+          accessibilityLabel={t("history:nextMonth")}
         >
           <ChevronRight size={20} color="#8E63B8" />
         </TouchableOpacity>
@@ -158,6 +158,10 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
           if (daySummary) {
             if (daySummary.severity === "severe_emergency")
               badgeColor = "#DC2626"; // Deep Red emergency
+            else if (daySummary.severity === "moderate_to_severe_flare")
+              badgeColor = "#D85A7F"; // Coral/rose flare
+            else if (daySummary.severity === "mild_activity")
+              badgeColor = "#ED8936"; // Amber mild activity
             else if (daySummary.severity === "remission")
               badgeColor = "#48BB78"; // Soft mint green
           }
@@ -271,7 +275,7 @@ const styles = StyleSheet.create({
   },
   weekdaysRow: {
     flexDirection: "row",
-    justifyContent: "space-around",
+    justifyContent: "flex-start",
     marginBottom: 10,
     borderBottomWidth: 1,
     borderBottomColor: "#F0EFF5",
@@ -282,16 +286,16 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#8E94A0",
     textAlign: "center",
-    width: 38,
+    width: "14.2857%",
   },
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    justifyContent: "space-around",
+    justifyContent: "flex-start",
   },
   dayCell: {
-    width: 42,
-    height: 44,
+    width: "14.2857%",
+    height: 46,
     justifyContent: "center",
     alignItems: "center",
     borderRadius: 14,

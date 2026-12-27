@@ -52,6 +52,14 @@
     "instructionsLabel": "Instrucciones u Observaciones (Opcional)",
     "instructionsPlaceholder": "Ej: Tomar con agua por la mañana",
     "quickSuggestions": "Sugerencias de rutina:",
+    "suggestions": {
+      "hydration": { "name": "Hidratación Matinal", "dosage": "500ml" },
+      "dailyRoutine": { "name": "Rutina Diaria", "dosage": "1x al día" },
+      "breaks": { "name": "Pausas y Bienestar", "dosage": "3x al día" },
+      "weeklyCare": { "name": "Cuidado Semanal", "dosage": "1x por semana" },
+      "fourWeeksCare": { "name": "Cuidado (4 sem.)", "dosage": "1 aplicación" },
+      "eightWeeksCare": { "name": "Cuidado (8 sem.)", "dosage": "1 aplicación" }
+    },
     "saveButton": "Guardar Recordatorio",
     "saving": "Guardando...",
     "saveError": "No se pudo guardar el recordatorio.",
@@ -59,6 +67,7 @@
     "todayChip": "Hoy",
     "customDateChip": "Personalizado",
     "markTodayTakenLabel": "Ya completé la dosis de hoy",
+    "markAllPastDaysTakenLabel": "Marcar todos los días anteriores como completados",
     "cancel": "Cancelar",
     "validationError": "Por favor, completa el nombre del recordatorio."
   },

@@ -259,6 +259,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday 
           logs={monthlyLogs}
           days={15}
           selectedDate={selectedDate}
+          routineCompletedDates={routineCompletedDates}
+          routineOverdueDates={routineOverdueDates}
           onSelectDate={setSelectedDate}
           style={{ marginBottom: 16 }}
         />
