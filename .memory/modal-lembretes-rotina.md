@@ -25,6 +25,7 @@ Descrição: Bottom Sheet de gerenciamento de lembretes ativos/inativos e modal 
 
 ## Mapa de Arquivos (To-Do de Implementação)
 - `src/domain/medications/scheduleUtils.ts` -> Adicionar `evaluateDayRoutineStatus(meds, logs, date)` e `getOverdueRoutineItems(meds, logs, todayStr)`.
+- `src/__tests__/schedule_utils.test.ts` -> Suíte de testes unitários para intervalos, atrasos e limite `2025-01-01`.
 - `src/components/medications/MedicationModal.tsx` -> Checkbox "Marcar dias anteriores", chips rápidos (`Hoje`/`Ontem`) para `startDate`, checkbox "Já concluí hoje" e remoção de fármacos em `COMMON_SUGGESTIONS`.
 - `src/components/medications/MedicationManagerBottomSheet.tsx` -> Lista de lembretes ativos/inativos, toggle, exclusão e banner de permissão.
 - `src/components/history/FloCalendar.tsx` -> Suporte à 2ª bolinha `X` (pendente/atrasado) além da bolinha `✓` (concluído).

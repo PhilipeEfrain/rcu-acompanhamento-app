@@ -32,3 +32,9 @@ jobs:
 
       - name: Run unit & QA tests
         run: npm test
+
+      - name: Expo Web bundle check
+        run: npx expo export --platform web --output-dir /tmp/expo-web-dist
+
+      - name: Expo Doctor check
+        run: npx -y expo-doctor
