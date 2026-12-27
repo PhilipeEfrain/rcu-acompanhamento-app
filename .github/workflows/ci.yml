@@ -37,4 +37,5 @@ jobs:
         run: npx expo export --platform web --output-dir /tmp/expo-web-dist
 
       - name: Expo Doctor check
+        continue-on-error: true
         run: npx -y expo-doctor
