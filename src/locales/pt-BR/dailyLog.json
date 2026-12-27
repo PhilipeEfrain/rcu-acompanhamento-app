@@ -10,6 +10,7 @@
   "addNewMovement": "Registrar Ida ao Banheiro",
   "entryNumber": "Evacuação #{{number}}",
   "entryTime": "Horário: {{time}}",
+  "dailySummaryTitle_one": "Resumo do Dia ({{count}} evacuação)",
   "dailySummaryTitle": "Resumo do Dia ({{count}} evacuações)",
   "deletePromptTitle": "Excluir este episódio?",
   "deletePromptMessage": "Este registro de evacuação será removido permanentemente.",

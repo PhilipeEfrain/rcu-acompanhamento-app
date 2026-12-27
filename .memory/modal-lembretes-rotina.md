@@ -1,39 +1,36 @@
 # Modal: Gerenciador & Cadastro de Lembretes da Rotina (Compartilhado)
-Descrição: Bottom Sheet de gerenciamento de lembretes ativos/inativos e modal de criação/edição com frequências e múltiplos horários, compartilhados entre Hoje e Ajustes. Consulte ANTES de alterar MedicationManagerBottomSheet, MedicationModal, useMedicationStore ou medicationRepository.
+Descrição: Bottom Sheet de gerenciamento de lembretes ativos/inativos e modal de criação/edição com frequências e múltiplos horários, compartilhados entre Hoje e Histórico. Consulte ANTES de alterar MedicationManagerBottomSheet, MedicationModal, useMedicationStore ou medicationRepository.
 
 ## Regras de Negócio e Contratos
-- **Reuso entre Telas:** Abertos tanto pela Tela Hoje (`DailyLogScreen`) quanto pela Tela Ajustes (`SettingsScreen`), compartilhando o mesmo estado global em `useMedicationStore`.
+- **Reuso entre Telas:** Abertos tanto pela Tela Hoje (`DailyLogScreen`) quanto pela Tela Histórico (`HistoryScreen`), compartilhando o mesmo estado global em `useMedicationStore`.
 - **Posicionamento & Copy (Google Play Conta PF):**
-  - Toda a interface deve usar linguagem de **Lembretes da Rotina / Hábitos** (ícone `CalendarCheck`, nunca `Pill`).
-  - **Sugestões Rápidas:** Qualquer lista de sugestões pré-prontas no modal de cadastro **deve conter apenas hábitos neutros de bem-estar** (ex.: hidratação, pausas, suplemento/rotina pessoal) — **NUNCA** nomes de medicamentos controlados.
+  - Toda a interface deve usar linguagem de **Cuidados & Rotina Diária / Hábitos** (ícone `CalendarCheck`, nunca `Pill`).
+  - **Sugestões Rápidas:** Qualquer lista de sugestões pré-prontas no modal de cadastro **deve conter apenas hábitos neutros de bem-estar** (ex.: hidratação, pausas, suplemento/rotina pessoal) — **NUNCA** nomes de medicamentos controlados. O usuário pode digitar livremente o nome que desejar no campo de texto.
 - **Frequências & Horários Múltiplos:**
-  - Frequências válidas (`MedicationFrequency`): `daily`, `twice_daily`, `three_times_daily`, `weekly`, `biweekly`, `every_eight_weeks`.
+  - Frequências válidas (`MedicationFrequency`): `daily`, `twice_daily`, `three_times_daily`, `weekly` (7d), `biweekly` (14d), `every_four_weeks` (28d), `every_eight_weeks` (56d), `custom` (armazenando intervalo estruturado como `custom:A cada <N> <unidade>`, `startDate` como âncora e múltiplos horários em `times`). Manter ciclos periódicos baseados em semanas (sem chip separado de "mensal fixo").
   - Ao alterar frequência em `MedicationModal`, `getDefaultTimesForFrequency` gera os horários padrão (`1`, `2` ou `3` horários). Horários são salvos como JSON em `times` (mantendo `time = times[0]` por retrocompatibilidade).
+- **Marcação Retroativa & UX da Data de Início (Contrato Brainstorm):**
+  - No `MedicationModal`, incluir checkbox **"Marcar dias anteriores"** (habilitando a seleção de `startDate` mesmo para itens diários) com chips **Hoje** / **Personalizado** (input `DD-MM-AAAA` com limite mínimo `2025-01-01` e máximo hoje) e checkbox **"Marcar todos os dias anteriores como concluídos"** quando em modo personalizado (preenchendo `medication_logs` agendados entre `startDate` e ontem).
+  - Incluir checkbox opcional **"Já concluí a dose de hoje"** ao criar um novo item, gravando automaticamente o `medication_log` na data atual ao salvar.
+- **Detecção de Atrasos & Lembrete de Segurança:**
+  - Função pura em `scheduleUtils.ts` (`getOverdueRoutineDates` / `evaluateDayRoutineStatus`): compara dias passados (`startDate <= d < today`) onde `isScheduledForDate(med, d)` é `true` contra `medication_logs` (`status === 'taken'`).
+  - Se houver pendência em dias anteriores, exibe **banner de lembrete de segurança/atenção** no início da aba Hoje (`DailyLogScreen`) com atalho para revisar/regularizar no Histórico.
+- **Agendamento & Notificações:** `scheduleUtils.ts` (`isScheduledForDate`, `getNextOccurrenceDates`) filtra `getDailyItems(date)` por intervalo de dias e alimenta `notificationService.ts` (`expo-notifications` no Android/iOS, no-op na Web); `MedicationManagerBottomSheet` exibe aviso se a permissão de notificação estiver negada (com botão para ativar/abrir ajustes) ou nota informativa na Web.
 - **Gerenciamento (`MedicationManagerBottomSheet`):**
   - Separa visualmente lembretes ativos (`active === true`) e pausados (`active === false`).
-  - Permite alternar ativo/pausado (`toggleActive`), editar (`openEditModal`) ou excluir (`deleteMedication` com confirmação em `Alert.alert`, removendo antes `medication_logs` relacionados).
-- **Ciclos, Data de Início & Fases:**
-  - `medications` suporta campos opcionais retrocompatíveis:
-    - `startDate` (`YYYY-MM-DD`, opcional): aceita **datas retroativas** (anteriores à data atual) e hoje; bloqueia datas futuras (`isFutureDate`).
-    - `phaseType` (`'initial' | 'continuous'`, opcional): modelo por fase em cada item (permite cadastrar itens distintos para cada fase). Na UI usa exclusivamente **terminologia neutra** (Google Play Conta PF): `"Fase Inicial"` e `"Fase Contínua"` em `pt-BR`, `en-US` e `es-ES`.
-    - `durationDays` (`number | null`, opcional): prazo previsto em dias (com seletor dias/semanas no `MedicationModal`; `null` = uso contínuo/indeterminado).
-  - **Indicador de Progresso:** Itens com `startDate` exibem badge objetivo de acompanhamento em `MedicationManagerBottomSheet` (ex.: *"Dia 14 de 56 • Fase Inicial"* ou *"Há 30 dias • Fase Contínua"*).
-  - `MedicationModal` utiliza ícone neutro `CalendarCheck`, `KeyboardAvoidingView`, input de data com máscara + mini-calendário inline, zero sugestões de fármacos controlados e 100% i18n.
-- **Notificações Diárias Interativas (`routineNotificationService.ts` + `expo-notifications`):**
-  - Agenda automaticamente notificações locais diárias (`SchedulableTriggerInputTypes.DAILY`) para cada horário (`times`) dos lembretes ativos sempre que um item é salvo, ativado/pausado, excluído ou quando o idioma muda.
-  - Registra a categoria `routine_reminder_actions` com botão de ação rápida `MARK_TAKEN` (*"Marcar como concluído"*, `opensAppToForeground: false`), permitindo marcar o item como concluído diretamente pela notificação (gravando em `medication_logs` e atualizando `useMedicationStore`).
+  - Permite alternar ativo/pausado (`toggleActive`), editar (`openEditModal`) ou excluir (`deleteMedication` com confirmação inline na Web e `Alert.alert` no Android/iOS, removendo antes `medication_logs` relacionados).
 - **Optimistic UI & Data Selecionada:**
   - `toggleTaken` aplica atualização otimista em `dailyItems` e faz rollback em erro.
   - Mutações (`saveMedication`, `toggleActive`, `deleteMedication`) devem recarregar `dailyItems` usando a `selectedDate` ativa no app.
 
-## Divergências Conhecidas (Self-Healing Pendente)
-- Nenhuma divergência pendente neste domínio (sugestões hardcoded de fármacos, `'Salvando...'`, ícone `Pill` e reload de `activeDate` no `useMedicationStore` corrigidos).
-
-## Mapa de Arquivos
-- `src/components/medications/MedicationManagerBottomSheet.tsx` -> Lista de lembretes ativos/inativos, toggle e exclusão.
-- `src/components/medications/MedicationModal.tsx` -> Formulário de criação/edição de lembrete e horários.
-- `src/store/useMedicationStore.ts` -> Store Zustand (`medications`, `dailyItems`, modais e ações CRUD).
-- `src/storage/medicationRepository.ts` -> Persistência SQLite (`medications` e `medication_logs`), `getTakenDatesForMonth`, `getDefaultTimesForFrequency` e mapeamento de `startDate`, `phaseType` e `durationDays`.
-- `src/services/routineNotificationService.ts` -> Agendamento diário via `expo-notifications`, canal Android, categoria com ação `MARK_TAKEN` e listener de resposta.
-- `src/domain/medications/types.ts` -> Tipos `Medication`, `MedicationFrequency`, `MedicationPhaseType` (`'initial' | 'continuous'`), `MedicationLog`, `DailyMedicationDoseItem`.
-- `src/locales/{pt-BR,en-US,es-ES}/medications.json` -> Chaves i18n neutras para data de início, `"Fase Inicial"`, `"Fase Contínua"`, duração (dias/semanas) e badges de progresso.
+## Mapa de Arquivos (To-Do de Implementação)
+- `src/domain/medications/scheduleUtils.ts` -> Adicionar `evaluateDayRoutineStatus(meds, logs, date)` e `getOverdueRoutineItems(meds, logs, todayStr)`.
+- `src/__tests__/schedule_utils.test.ts` -> Suíte de testes unitários para intervalos, atrasos e limite `2025-01-01`.
+- `src/components/medications/MedicationModal.tsx` -> Checkbox "Marcar dias anteriores", chips rápidos (`Hoje`/`Ontem`) para `startDate`, checkbox "Já concluí hoje" e remoção de fármacos em `COMMON_SUGGESTIONS`.
+- `src/components/medications/MedicationManagerBottomSheet.tsx` -> Lista de lembretes ativos/inativos, toggle, exclusão e banner de permissão.
+- `src/components/history/FloCalendar.tsx` -> Suporte à 2ª bolinha `X` (pendente/atrasado) além da bolinha `✓` (concluído).
+- `src/components/history/DayDetailCard.tsx` -> Checklist interativo de Cuidados & Rotina do Dia selecionado (permitindo marcar/desmarcar dias anteriores).
+- `src/screens/DailyLogScreen.tsx` -> Banner de lembrete de segurança no topo quando houver atrasos em dias anteriores.
+- `src/store/useMedicationStore.ts` -> Estado global (`medications`, `dailyItems`, `overdueCount`, modais e ações CRUD).
+- `src/storage/medicationRepository.ts` -> Persistência SQLite (`medications` e `medication_logs`) e `getDefaultTimesForFrequency`.
+- `src/locales/{pt-BR,en-US,es-ES}/{medications,history,dailyLog}.json` -> Chaves i18n com 100% de paridade e copy neutra (Conta PF).

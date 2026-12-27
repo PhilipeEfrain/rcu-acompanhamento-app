@@ -17,7 +17,7 @@ export const BowelMovementCard: React.FC<BowelMovementCardProps> = ({
   onEdit,
   onDelete,
 }) => {
-  const { t } = useTranslation(['dailyLog', 'clinicalExtras', 'common']);
+  const { t } = useTranslation(['dailyLog', 'clinicalExtras', 'common', 'history']);
 
   const handleDeletePress = () => {
     Alert.alert(
@@ -105,7 +105,7 @@ export const BowelMovementCard: React.FC<BowelMovementCardProps> = ({
             onPress={() => onEdit(entry)}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel={t('dailyLog:actions.update')}
+            accessibilityLabel={t('history:editDayLog')}
           >
             <Edit3 size={15} color="#8E63B8" />
           </TouchableOpacity>

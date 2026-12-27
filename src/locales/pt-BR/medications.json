@@ -1,6 +1,6 @@
 {
-  "title": "Lembretes da Rotina",
-  "subtitle": "Acompanhe e confirme seus hábitos e lembretes diários",
+  "title": "Cuidados & Rotina Diária",
+  "subtitle": "Registre seus cuidados contínuos, doses e lembretes do dia a dia",
   "dailyCard": {
     "title": "Lembretes do Dia",
     "subtitle": "Toque para marcar como concluído",
@@ -29,8 +29,21 @@
       "three_times_daily": "3x ao dia",
       "weekly": "Semanal",
       "biweekly": "A cada 2 semanas",
-      "every_eight_weeks": "A cada 8 semanas"
+      "every_four_weeks": "A cada 4 semanas",
+      "every_eight_weeks": "A cada 8 semanas",
+      "custom": "Personalizada"
     },
+    "customIntervalLabel": "Definir intervalo personalizado",
+    "customEveryPrefix": "A cada",
+    "customSummary": "A cada {{count}} {{unit}}",
+    "customUnits": {
+      "days": "dias",
+      "weeks": "semanas",
+      "months": "meses"
+    },
+    "addTime": "Adicionar horário",
+    "startDateLabel": "Data de início / referência",
+    "startDatePlaceholder": "DD-MM-AAAA",
     "timeLabel": "Horário Habitual",
     "timePlaceholder": "08:00",
     "timesLabel": "Horários Programados",
@@ -39,43 +52,24 @@
     "instructionsLabel": "Instruções ou Observações (Opcional)",
     "instructionsPlaceholder": "Ex: Tomar com água pela manhã",
     "quickSuggestions": "Sugestões de rotina:",
+    "suggestions": {
+      "hydration": { "name": "Hidratação Matinal", "dosage": "500ml" },
+      "dailyRoutine": { "name": "Rotina Diária", "dosage": "1x ao dia" },
+      "breaks": { "name": "Pausas & Bem-estar", "dosage": "3x ao dia" },
+      "weeklyCare": { "name": "Cuidado Semanal", "dosage": "1x por semana" },
+      "fourWeeksCare": { "name": "Cuidado (4 sem.)", "dosage": "1 aplicação" },
+      "eightWeeksCare": { "name": "Cuidado (8 sem.)", "dosage": "1 aplicação" }
+    },
     "saveButton": "Salvar Lembrete",
     "saving": "Salvando...",
     "saveError": "Não foi possível salvar o lembrete.",
+    "allowPastDaysLabel": "Marcar dias anteriores",
+    "todayChip": "Hoje",
+    "customDateChip": "Personalizado",
+    "markTodayTakenLabel": "Já concluí a dose de hoje",
+    "markAllPastDaysTakenLabel": "Marcar todos os dias anteriores como concluídos",
     "cancel": "Cancelar",
-    "validationError": "Por favor, preencha o nome do lembrete.",
-    "cycleSectionTitle": "Acompanhamento & Fase (Opcional)",
-    "cycleSectionHelper": "Informe quando começou para acompanhar sua evolução no Histórico.",
-    "startDateLabel": "Data de Início",
-    "startDatePlaceholder": "DD/MM/AAAA",
-    "startDateToday": "Hoje",
-    "startDateWeekAgo": "Há 7 dias",
-    "startDateMonthAgo": "Há 30 dias",
-    "startDateClear": "Limpar",
-    "startDateInvalid": "Informe uma data válida no formato DD/MM/AAAA (igual ou anterior a hoje).",
-    "phaseLabel": "Fase da Rotina",
-    "phases": {
-      "initial": "Fase Inicial",
-      "continuous": "Fase Contínua"
-    },
-    "durationLabel": "Duração Prevista (Opcional)",
-    "durationPlaceholder": "Ex: 14 (vazio = contínuo)",
-    "durationUnits": {
-      "days": "Dias",
-      "weeks": "Semanas"
-    }
-  },
-  "progress": {
-    "dayOfTotal": "Dia {{current}} de {{total}}",
-    "daysElapsed": "Há {{count}} dias",
-    "startedToday": "Iniciado hoje",
-    "completed": "Prazo concluído ({{total}}d)"
-  },
-  "notifications": {
-    "channelName": "Lembretes da Rotina",
-    "reminderTitle": "Lembrete da Rotina",
-    "reminderBody": "{{name}} — horário programado: {{time}}",
-    "markTakenAction": "Marcar como concluído"
+    "validationError": "Por favor, preencha o nome do lembrete."
   },
   "manager": {
     "title": "Gerenciador de Lembretes",
@@ -90,5 +84,17 @@
     "deleteConfirmMessage": "Deseja realmente remover este lembrete e seu histórico?",
     "emptyActive": "Nenhum lembrete ativo.",
     "emptyInactive": "Nenhum lembrete pausado."
+  },
+  "notifications": {
+    "webNotice": "No navegador, os lembretes aparecem na checklist diária. Avisos sonoros funcionam no app Android/iOS.",
+    "permissionDeniedTitle": "Avisos de lembretes desativados",
+    "permissionDeniedDesc": "Ative as notificações nas configurações do aparelho para receber alertas nos horários cadastrados.",
+    "enableButton": "Ativar avisos"
+  },
+  "overdue": {
+    "bannerTitle": "Lembrete de rotina pendente ({{count}} dia)",
+    "bannerTitle_other": "Lembretes de rotina pendentes ({{count}} dias)",
+    "bannerDesc": "Você tem cuidados programados sem marcação em dias anteriores (mais recente: {{date}}). Confira no Histórico para manter sua rotina em dia.",
+    "reviewButton": "Revisar no Histórico"
   }
 }

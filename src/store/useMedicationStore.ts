@@ -1,18 +1,21 @@
 import { create } from 'zustand';
-import {
-  Medication,
-  DailyMedicationDoseItem,
-  MedicationFrequency,
-  MedicationPhaseType,
-} from '../domain/medications/types';
+import { Medication, DailyMedicationDoseItem, MedicationFrequency } from '../domain/medications/types';
 import { medicationRepository } from '../storage/medicationRepository';
 import { getLocalDateString } from '../domain/health/dateUtils';
-import { syncRoutineNotifications } from '../services/routineNotificationService';
+import {
+  addDaysToYmd,
+  evaluateOverdueAndCompletedDates,
+  getAnchorDate,
+  isScheduledForDate,
+} from '../domain/medications/scheduleUtils';
+import { syncMedicationNotifications } from '../services/notificationService';
 
 interface MedicationState {
   medications: Medication[];
   dailyItems: DailyMedicationDoseItem[];
   activeDate: string;
+  overdueCount: number;
+  latestOverdueDate: string | null;
   isLoading: boolean;
   isModalOpen: boolean;
   isManagerOpen: boolean;
@@ -21,6 +24,7 @@ interface MedicationState {
   // Actions
   loadMedications: () => Promise<void>;
   loadDailyItems: (date: string) => Promise<void>;
+  refreshOverdueStatus: () => Promise<void>;
   toggleTaken: (
     medicationId: string,
     date: string,
@@ -34,11 +38,11 @@ interface MedicationState {
     frequency: MedicationFrequency;
     times?: string[];
     time?: string;
+    startDate?: string;
+    markTodayTaken?: boolean;
+    markAllPastDaysTaken?: boolean;
     instructions?: string;
     active?: boolean;
-    startDate?: string;
-    phaseType?: MedicationPhaseType;
-    durationDays?: number | null;
   }) => Promise<void>;
   toggleActive: (id: string, active: boolean) => Promise<void>;
   deleteMedication: (id: string) => Promise<void>;
@@ -54,16 +58,35 @@ export const useMedicationStore = create<MedicationState>((set, get) => ({
   medications: [],
   dailyItems: [],
   activeDate: getLocalDateString(),
+  overdueCount: 0,
+  latestOverdueDate: null,
   isLoading: false,
   isModalOpen: false,
   isManagerOpen: false,
   editingMedication: null,
+
+  refreshOverdueStatus: async () => {
+    try {
+      const [meds, allLogs] = await Promise.all([
+        medicationRepository.getAllMedications(),
+        medicationRepository.getAllMedicationLogs(),
+      ]);
+      const summary = evaluateOverdueAndCompletedDates(meds, allLogs);
+      set({
+        overdueCount: summary.overdueCount,
+        latestOverdueDate: summary.latestOverdueDate,
+      });
+    } catch {
+      // Fallback securely
+    }
+  },
 
   loadMedications: async () => {
     set({ isLoading: true });
     try {
       const all = await medicationRepository.getAllMedications();
       set({ medications: all });
+      await get().refreshOverdueStatus();
     } catch {
       // Fallback securely
     } finally {
@@ -106,6 +129,7 @@ export const useMedicationStore = create<MedicationState>((set, get) => ({
         newStatus
       );
       await get().loadDailyItems(date);
+      await get().refreshOverdueStatus();
     } catch {
       // Rollback on error
       await get().loadDailyItems(date);
@@ -115,24 +139,67 @@ export const useMedicationStore = create<MedicationState>((set, get) => ({
   saveMedication: async (data) => {
     set({ isLoading: true });
     try {
-      await medicationRepository.saveMedication({
+      const saved = await medicationRepository.saveMedication({
         id: data.id,
         name: data.name,
         dosage: data.dosage,
         frequency: data.frequency,
         times: data.times || (data.time ? [data.time] : ['08:00']),
         time: data.time || (data.times && data.times[0]) || '08:00',
+        startDate: data.startDate,
         instructions: data.instructions,
         active: data.active !== undefined ? data.active : true,
-        startDate: data.startDate,
-        phaseType: data.phaseType,
-        durationDays: data.durationDays,
       });
 
-      const targetDate = get().activeDate || getLocalDateString();
+      const today = getLocalDateString();
+      if (data.markAllPastDaysTaken) {
+        const anchorStr = getAnchorDate(saved);
+        const existingLogs = await medicationRepository.getAllMedicationLogs();
+        const takenKeys = new Set(
+          existingLogs
+            .filter((l) => l.medicationId === saved.id && l.status === 'taken')
+            .map((l) => `${l.date}_${l.doseIndex ?? 0}`)
+        );
+        const medTimes =
+          saved.times && saved.times.length > 0
+            ? saved.times
+            : [saved.time || '08:00'];
+
+        for (let offset = 1; offset <= 730; offset++) {
+          const pastDate = addDaysToYmd(today, -offset);
+          if (pastDate < anchorStr) break;
+          if (!isScheduledForDate(saved, pastDate, false)) continue;
+
+          for (let doseIdx = 0; doseIdx < medTimes.length; doseIdx++) {
+            if (takenKeys.has(`${pastDate}_${doseIdx}`)) continue;
+            await medicationRepository.saveMedicationLog({
+              id: `mlog_${saved.id}_${pastDate}_${doseIdx}`,
+              medicationId: saved.id,
+              date: pastDate,
+              doseIndex: doseIdx,
+              scheduledTime: medTimes[doseIdx],
+              time: medTimes[doseIdx],
+              status: 'taken',
+              takenAt: Date.now(),
+            });
+          }
+        }
+      }
+
+      if (!data.id && data.markTodayTaken) {
+        const scheduled = saved.times?.[0] || saved.time || '08:00';
+        await medicationRepository.toggleMedicationDoseTaken(
+          saved.id,
+          today,
+          0,
+          scheduled,
+          true
+        );
+      }
+
       await get().loadMedications();
-      await get().loadDailyItems(targetDate);
-      syncRoutineNotifications(get().medications);
+      await get().loadDailyItems(get().activeDate || today);
+      void syncMedicationNotifications(get().medications);
 
       set({ isModalOpen: false, editingMedication: null });
     } catch (error) {
@@ -145,10 +212,10 @@ export const useMedicationStore = create<MedicationState>((set, get) => ({
   toggleActive: async (id: string, active: boolean) => {
     try {
       await medicationRepository.toggleMedicationActive(id, active);
-      const targetDate = get().activeDate || getLocalDateString();
+      const today = getLocalDateString();
       await get().loadMedications();
-      await get().loadDailyItems(targetDate);
-      syncRoutineNotifications(get().medications);
+      await get().loadDailyItems(get().activeDate || today);
+      void syncMedicationNotifications(get().medications);
     } catch {
       // Fallback
     }
@@ -157,10 +224,10 @@ export const useMedicationStore = create<MedicationState>((set, get) => ({
   deleteMedication: async (id: string) => {
     try {
       await medicationRepository.deleteMedication(id);
-      const targetDate = get().activeDate || getLocalDateString();
+      const today = getLocalDateString();
       await get().loadMedications();
-      await get().loadDailyItems(targetDate);
-      syncRoutineNotifications(get().medications);
+      await get().loadDailyItems(get().activeDate || today);
+      void syncMedicationNotifications(get().medications);
     } catch {
       // Fallback
     }

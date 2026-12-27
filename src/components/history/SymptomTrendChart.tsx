@@ -8,7 +8,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { BarChart3, TrendingUp } from 'lucide-react-native';
+import { Check, TrendingUp, X } from 'lucide-react-native';
 import { DailySymptomEntry } from '../../domain/health/types';
 import { getLocalDateString } from '../../domain/health/dateUtils';
 
@@ -26,6 +26,8 @@ interface SymptomTrendChartProps {
   logs: DailySymptomEntry[];
   days?: number; // default 14
   selectedDate?: string;
+  routineCompletedDates?: Set<string>;
+  routineOverdueDates?: Set<string>;
   onSelectDate?: (date: string) => void;
   style?: ViewStyle;
 }
@@ -34,6 +36,8 @@ export const SymptomTrendChart: React.FC<SymptomTrendChartProps> = ({
   logs,
   days = 14,
   selectedDate,
+  routineCompletedDates,
+  routineOverdueDates,
   onSelectDate,
   style,
 }) => {
@@ -137,7 +141,20 @@ export const SymptomTrendChart: React.FC<SymptomTrendChartProps> = ({
               : t('common:movements', { defaultValue: 'evacuações' })}
           </Text>
           {activeDay.hasBlood && (
-            <Text style={styles.tooltipBlood}>• Sangue visível</Text>
+            <Text style={styles.tooltipBlood}>
+              • {t('history:trendChart.bloodVisible')}
+            </Text>
+          )}
+          {routineCompletedDates?.has(activeDay.date) &&
+            !routineOverdueDates?.has(activeDay.date) && (
+              <Text style={styles.tooltipRoutineDone}>
+                • {t('history:legend.routineCompleted')}
+              </Text>
+            )}
+          {routineOverdueDates?.has(activeDay.date) && (
+            <Text style={styles.tooltipRoutineOverdue}>
+              • {t('history:legend.routineOverdue')}
+            </Text>
           )}
         </View>
       )}
@@ -202,6 +219,19 @@ export const SymptomTrendChart: React.FC<SymptomTrendChartProps> = ({
                 >
                   {item.dayNumber}
                 </Text>
+
+                {/* Routine Adherence Indicator */}
+                <View style={styles.routineIndicatorSlot}>
+                  {routineOverdueDates?.has(item.date) ? (
+                    <View style={styles.routineOverdueDot}>
+                      <X size={6} color="#FFFFFF" strokeWidth={3} />
+                    </View>
+                  ) : routineCompletedDates?.has(item.date) ? (
+                    <View style={styles.routineDoneDot}>
+                      <Check size={6} color="#FFFFFF" strokeWidth={3} />
+                    </View>
+                  ) : null}
+                </View>
               </TouchableOpacity>
             );
           })}
@@ -212,15 +242,27 @@ export const SymptomTrendChart: React.FC<SymptomTrendChartProps> = ({
       <View style={styles.legendRow}>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
-          <Text style={styles.legendLabel}>≤ 2 (Remissão)</Text>
+          <Text style={styles.legendLabel}>{t('history:trendChart.legendRemission')}</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
-          <Text style={styles.legendLabel}>3 - 4 (Alerta)</Text>
+          <Text style={styles.legendLabel}>{t('history:trendChart.legendAlert')}</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
-          <Text style={styles.legendLabel}>5+ (Crise / Sangue)</Text>
+          <Text style={styles.legendLabel}>{t('history:trendChart.legendFlare')}</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={styles.routineDoneDot}>
+            <Check size={6} color="#FFFFFF" strokeWidth={3} />
+          </View>
+          <Text style={styles.legendLabel}>{t('history:legend.routineCompleted')}</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={styles.routineOverdueDot}>
+            <X size={6} color="#FFFFFF" strokeWidth={3} />
+          </View>
+          <Text style={styles.legendLabel}>{t('history:legend.routineOverdue')}</Text>
         </View>
       </View>
     </View>
@@ -284,6 +326,7 @@ const styles = StyleSheet.create({
   },
   tooltipBanner: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
     backgroundColor: '#F8F9FE',
@@ -368,6 +411,7 @@ const styles = StyleSheet.create({
   },
   legendRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     gap: 12,
     marginTop: 12,
@@ -387,5 +431,37 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#64748B',
     fontWeight: '600',
+  },
+  tooltipRoutineDone: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#7B61FF',
+  },
+  tooltipRoutineOverdue: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#EF4444',
+  },
+  routineIndicatorSlot: {
+    height: 12,
+    marginTop: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  routineDoneDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#7B61FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  routineOverdueDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#EF4444',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

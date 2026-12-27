@@ -1,6 +1,8 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { Platform } from 'react-native';
 import * as Localization from 'expo-localization';
+import * as SecureStore from 'expo-secure-store';
 
 import ptBRCommon from './pt-BR/common.json';
 import ptBRDailyLog from './pt-BR/dailyLog.json';
@@ -86,11 +88,47 @@ const resources = {
   },
 };
 
+export type SupportedLanguage = 'pt-BR' | 'en-US' | 'es-ES';
+const LANGUAGE_STORAGE_KEY = 'rcu_user_language';
+
+function isSupportedLanguage(val: string | null): val is SupportedLanguage {
+  return val === 'pt-BR' || val === 'en-US' || val === 'es-ES';
+}
+
+function getWebSavedLanguage(): SupportedLanguage | null {
+  if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return null;
+  try {
+    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    return isSupportedLanguage(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function persistLanguage(lang: SupportedLanguage): Promise<void> {
+  if (Platform.OS === 'web') {
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    return;
+  }
+  try {
+    await SecureStore.setItemAsync(LANGUAGE_STORAGE_KEY, lang);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 const systemLocales = Localization.getLocales();
 const deviceLanguage = systemLocales && systemLocales.length > 0 ? systemLocales[0].languageTag : 'pt-BR';
-const initialLanguage = deviceLanguage.startsWith('es')
+const detectedLanguage: SupportedLanguage = deviceLanguage.startsWith('es')
   ? 'es-ES'
   : (deviceLanguage.startsWith('en') ? 'en-US' : 'pt-BR');
+const initialLanguage: SupportedLanguage = getWebSavedLanguage() ?? detectedLanguage;
 
 i18n.use(initReactI18next).init({
   resources,
@@ -115,5 +153,15 @@ i18n.use(initReactI18next).init({
     escapeValue: false,
   },
 });
+
+if (Platform.OS !== 'web') {
+  SecureStore.getItemAsync(LANGUAGE_STORAGE_KEY)
+    .then((saved) => {
+      if (isSupportedLanguage(saved) && saved !== i18n.language) {
+        void i18n.changeLanguage(saved);
+      }
+    })
+    .catch(() => {});
+}
 
 export default i18n;

@@ -43,7 +43,7 @@ O Aplicativo solicita apenas as permissões de sistema estritamente indispensáv
 | Permissão Android | Finalidade Específica | Transmissão Externa? |
 | :--- | :--- | :--- |
 | `USE_BIOMETRIC` / `USE_FINGERPRINT` | Permitir o desbloqueio rápido do aplicativo usando a biometria nativa do seu aparelho (Face Unlock ou Impressão Digital). A autenticação é processada pelo próprio sistema operacional; o app **nunca** tem acesso aos seus dados biométricos brutos. | **Não** (100% Local) |
-| `SCHEDULE_EXACT_ALARM` / Notificações | Disparar lembretes locais agendados para registro de sintomas e tomada de medicamentos. | **Não** (100% Local) |
+| `POST_NOTIFICATIONS` (Notificações Locais) | Disparar lembretes locais agendados no próprio aparelho para seus hábitos e rotina diária (sem servidor de push remoto nem coleta de token). | **Não** (100% Local) |
 | Acesso a Arquivos / Compartilhamento (`expo-sharing` / `expo-print`) | Permitir a você exportar seus dados em formato aberto (JSON) ou gerar e compartilhar o relatório médico em PDF com seu gastroenterologista. | O arquivo só é gerado no seu aparelho e compartilhado via menu nativo de compartilhamento que **você** comanda. |
 
 ---

@@ -2,12 +2,8 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 import { symptomRepository } from "../../storage/symptomRepository";
-import { medicationRepository } from "../../storage/medicationRepository";
 import { DailySymptomEntry, BristolType, BloodPresence } from "./types";
-import {
-  calculateRoutineEvolution,
-  RoutineEvolutionSummary,
-} from "../medications/evolutionCalculator";
+import { getLocalDateString } from "./dateUtils";
 import { TFunction } from "i18next";
 
 function escapeHtml(str: string): string {
@@ -142,15 +138,7 @@ export async function calculateReportStats(days: number): Promise<ReportStats> {
   };
 }
 
-export interface ReportGenerationOptions {
-  includeRoutineEvolution?: boolean;
-}
-
-export function buildReportHtml(
-  stats: ReportStats,
-  t: TFunction,
-  routineEvolutions: RoutineEvolutionSummary[] = [],
-): string {
+export function buildReportHtml(stats: ReportStats, t: TFunction): string {
   const now = new Date();
   const generatedDate = now.toLocaleDateString();
   const generatedTime = now.toLocaleTimeString([], {
@@ -234,10 +222,12 @@ export function buildReportHtml(
   });
 
   const allDates: string[] = [];
-  const startD = new Date(stats.startDate);
-  const endD = new Date(stats.endDate);
+  const [sy, sm, sd] = stats.startDate.split("-").map(Number);
+  const [ey, em, ed] = stats.endDate.split("-").map(Number);
+  const startD = new Date(sy, sm - 1, sd);
+  const endD = new Date(ey, em - 1, ed);
   for (let d = new Date(startD); d <= endD; d.setDate(d.getDate() + 1)) {
-    allDates.push(d.toISOString().split("T")[0]);
+    allDates.push(getLocalDateString(d));
   }
 
   const maxDailyCount = Math.max(
@@ -297,12 +287,12 @@ export function buildReportHtml(
       let bristolDisplayHtml = "";
       if (log.outputType === "gas_bloody_false_alarm") {
         bristolDisplayHtml = `
-        <span class="badge" style="background-color: #FEF3C7 !important; color: #B45309 !important; margin-bottom: 4px;">💨 Tenesmo</span><br>
+        <span class="badge" style="background-color: #FEF3C7 !important; color: #B45309 !important; margin-bottom: 4px;">💨 ${t("clinicalReport:tenesmusShort", { defaultValue: "Tenesmo" })}</span><br>
         <span style="font-size: 10px !important; color: #0F172A !important; font-weight: 700 !important; display: block;">${t("dailyLog:outputType.gas_bloody_false_alarm", { defaultValue: "Gases com Sangue / Falso Alarme" })}</span>
       `;
       } else if (log.outputType === "blood_mucus_only") {
         bristolDisplayHtml = `
-        <span class="badge" style="background-color: #FEE2E2 !important; color: #991B1B !important; margin-bottom: 4px;">🩸 Sangue/Muco</span><br>
+        <span class="badge" style="background-color: #FEE2E2 !important; color: #991B1B !important; margin-bottom: 4px;">🩸 ${t("clinicalReport:bloodMucusShort", { defaultValue: "Sangue/Muco" })}</span><br>
         <span style="font-size: 10px !important; color: #0F172A !important; font-weight: 700 !important; display: block;">${t("dailyLog:outputType.blood_mucus_only", { defaultValue: "Apenas Sangue / Muco" })}</span>
       `;
       } else {
@@ -328,17 +318,17 @@ export function buildReportHtml(
       }
 
       // Pain description
-      let painText = "Sem dor";
-      if (log.painLevel >= 8) painText = "Dor intensa";
-      else if (log.painLevel >= 5) painText = "Dor moderada";
-      else if (log.painLevel >= 1) painText = "Dor leve";
+      let painText = t("dailyLog:pain.none");
+      if (log.painLevel >= 7) painText = t("dailyLog:pain.severe");
+      else if (log.painLevel >= 4) painText = t("dailyLog:pain.moderate");
+      else if (log.painLevel >= 1) painText = t("dailyLog:pain.mild");
 
       // Biomarkers list
       const extras: string[] = [];
       if (log.stressLevel !== undefined && log.stressLevel !== null) {
-        let stressRating = "Calmo";
-        if (log.stressLevel >= 7) stressRating = "Alto / Ansiedade";
-        else if (log.stressLevel >= 3) stressRating = "Moderado";
+        let stressRating = t("clinicalExtras:stress.calm");
+        if (log.stressLevel >= 7) stressRating = t("clinicalExtras:stress.high");
+        else if (log.stressLevel >= 3) stressRating = t("clinicalExtras:stress.moderate");
 
         extras.push(`
         <div style="margin-bottom: 3px;">
@@ -444,58 +434,6 @@ export function buildReportHtml(
     `;
     })
     .join("");
-
-  const routineSectionHtml =
-    routineEvolutions.length > 0
-      ? `
-  <!-- Optional Routine Cycles & Phases Section -->
-  <div class="section-title">${t("clinicalReport:pdf.routineCyclesTitle")}</div>
-  <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
-    ${routineEvolutions
-      .map((item) => {
-        const safeName = escapeHtml(item.medication.name);
-        const safeDosage = item.medication.dosage
-          ? ` • ${escapeHtml(item.medication.dosage)}`
-          : "";
-        const phaseLabel = t(`medications:form.phases.${item.progress.phaseType}`, {
-          defaultValue: item.progress.phaseType,
-        });
-        const dayText = item.progress.durationDays
-          ? t("medications:progress.dayOfTotal", {
-              current: item.progress.currentDay,
-              total: item.progress.durationDays,
-            })
-          : t("medications:progress.daysElapsed", {
-              count: item.progress.daysElapsed,
-            });
-        const comparisonLine =
-          item.hasBeforeData && item.hasAfterData
-            ? `<div style="font-size: 10.5px; color: #334155; margin-top: 4px;">${t(
-                "clinicalReport:pdf.routineCycleBeforeAfter",
-                {
-                  beforeAvg: item.before.avgMovementsPerDay,
-                  beforePain: item.before.avgPain,
-                  afterAvg: item.after.avgMovementsPerDay,
-                  afterPain: item.after.avgPain,
-                },
-              )}</div>`
-            : "";
-
-        return `
-        <div style="background: #FAF5FF; border: 1px solid #E9D8FD; border-radius: 10px; padding: 10px 12px;">
-          <div style="display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: #1E293B;">
-            <span>${safeName}${safeDosage}</span>
-            <span style="color: #6D28D9;">${escapeHtml(dayText)} • ${escapeHtml(phaseLabel)}</span>
-          </div>
-          <div style="font-size: 10px; color: #64748B; margin-top: 2px;">
-            ${t("clinicalReport:pdf.routineCycleStart", { date: escapeHtml(item.progress.startDate) })}
-          </div>
-          ${comparisonLine}
-        </div>`;
-      })
-      .join("")}
-  </div>`
-      : "";
 
   return `
 <!DOCTYPE html>
@@ -778,8 +716,6 @@ export function buildReportHtml(
     </div>
   </div>
 
-  ${routineSectionHtml}
-
   <!-- Section 4: Detailed Chronological Table -->
   <div class="section-title">${t("clinicalReport:pdf.tableTitle")}</div>
   <table>
@@ -810,23 +746,10 @@ export function buildReportHtml(
 export async function generateAndShareClinicalReport(
   days: number,
   t: TFunction,
-  options: ReportGenerationOptions = {},
+  _options?: { includeRoutineEvolution?: boolean },
 ): Promise<void> {
   const stats = await calculateReportStats(days);
-  let routineEvolutions: RoutineEvolutionSummary[] = [];
-
-  if (options.includeRoutineEvolution) {
-    const [allLogs, allMeds] = await Promise.all([
-      symptomRepository.getAllLogs(),
-      medicationRepository.getAllMedications(),
-    ]);
-    routineEvolutions = allMeds
-      .filter((m) => Boolean(m.startDate))
-      .map((m) => calculateRoutineEvolution(m, allLogs))
-      .filter((e): e is RoutineEvolutionSummary => e !== null);
-  }
-
-  const html = buildReportHtml(stats, t, routineEvolutions);
+  const html = buildReportHtml(stats, t);
 
   if (Platform.OS === "web") {
     // Print window for web preview

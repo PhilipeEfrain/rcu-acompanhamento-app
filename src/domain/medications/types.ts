@@ -4,7 +4,10 @@ export type MedicationFrequency =
   | 'three_times_daily'
   | 'weekly'
   | 'biweekly'
-  | 'every_eight_weeks';
+  | 'every_four_weeks'
+  | 'every_eight_weeks'
+  | 'custom'
+  | `custom:${string}`;
 
 export type MedicationPhaseType = 'initial' | 'continuous';
 

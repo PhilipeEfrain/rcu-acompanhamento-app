@@ -39,6 +39,7 @@
       "expo-local-authentication",
       "expo-localization",
       "expo-sharing",
+      "expo-notifications",
       "expo-status-bar",
       [
         "expo-splash-screen",

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,18 +11,23 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
-  CalendarCheck,
+  Bell,
   Clock,
   Edit3,
+  Pill,
   PlayCircle,
   Plus,
   PowerOff,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react-native';
 import { Medication } from '../../domain/medications/types';
-import { calculatePhaseProgress } from '../../domain/medications/evolutionCalculator';
+import {
+  getNotificationPermissionStatus,
+  NotificationPermissionState,
+  requestOrOpenNotificationSettings,
+  syncMedicationNotifications,
+} from '../../services/notificationService';
 
 interface MedicationManagerBottomSheetProps {
   visible: boolean;
@@ -43,11 +49,31 @@ export const MedicationManagerBottomSheet: React.FC<MedicationManagerBottomSheet
   onClose,
 }) => {
   const { t } = useTranslation('medications');
+  const [pendingDeleteMed, setPendingDeleteMed] = useState<Medication | null>(null);
+  const [notifStatus, setNotifStatus] = useState<NotificationPermissionState>('granted');
+
+  useEffect(() => {
+    if (!visible) return;
+    getNotificationPermissionStatus().then(setNotifStatus);
+  }, [visible]);
+
+  const handleEnableNotifications = async () => {
+    const granted = await requestOrOpenNotificationSettings();
+    const nextStatus = await getNotificationPermissionStatus();
+    setNotifStatus(nextStatus);
+    if (granted) {
+      void syncMedicationNotifications(medications);
+    }
+  };
 
   const activeMeds = medications.filter((m) => m.active);
   const inactiveMeds = medications.filter((m) => !m.active);
 
   const handleDeletePress = (med: Medication) => {
+    if (Platform.OS === 'web') {
+      setPendingDeleteMed(med);
+      return;
+    }
     Alert.alert(
       t('manager.deleteConfirmTitle'),
       t('manager.deleteConfirmMessage'),
@@ -72,7 +98,7 @@ export const MedicationManagerBottomSheet: React.FC<MedicationManagerBottomSheet
           <View style={styles.header}>
             <View style={styles.titleRow}>
               <View style={styles.iconCircle}>
-                <CalendarCheck size={20} color="#7B61FF" />
+                <Pill size={20} color="#7B61FF" />
               </View>
               <View style={styles.titleTextContainer}>
                 <Text style={styles.title}>{t('manager.title')}</Text>
@@ -96,6 +122,69 @@ export const MedicationManagerBottomSheet: React.FC<MedicationManagerBottomSheet
               <Plus size={16} color="#FFFFFF" />
               <Text style={styles.addButtonText}>{t('manager.addNew')}</Text>
             </TouchableOpacity>
+
+            {notifStatus === 'web' && (
+              <View style={styles.webNotifNotice}>
+                <Bell size={14} color="#6D28D9" />
+                <Text style={styles.webNotifNoticeText}>
+                  {t('notifications.webNotice')}
+                </Text>
+              </View>
+            )}
+
+            {(notifStatus === 'denied' || notifStatus === 'undetermined') && (
+              <View style={styles.notifWarningBanner}>
+                <View style={styles.notifWarningHeader}>
+                  <Bell size={15} color="#B45309" />
+                  <Text style={styles.notifWarningTitle}>
+                    {t('notifications.permissionDeniedTitle')}
+                  </Text>
+                </View>
+                <Text style={styles.notifWarningDesc}>
+                  {t('notifications.permissionDeniedDesc')}
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={handleEnableNotifications}
+                  style={styles.notifEnableBtn}
+                >
+                  <Text style={styles.notifEnableBtnText}>
+                    {t('notifications.enableButton')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {pendingDeleteMed && (
+              <View style={styles.deleteConfirmBanner}>
+                <Text style={styles.deleteConfirmTitle}>
+                  {t('manager.deleteConfirmTitle')}: {pendingDeleteMed.name}
+                </Text>
+                <Text style={styles.deleteConfirmDesc}>
+                  {t('manager.deleteConfirmMessage')}
+                </Text>
+                <View style={styles.deleteConfirmActions}>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => setPendingDeleteMed(null)}
+                    style={styles.deleteCancelBtn}
+                  >
+                    <Text style={styles.deleteCancelText}>{t('form.cancel')}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={async () => {
+                      const targetId = pendingDeleteMed.id;
+                      setPendingDeleteMed(null);
+                      await onDelete(targetId);
+                    }}
+                    style={styles.deleteConfirmBtn}
+                  >
+                    <Text style={styles.deleteConfirmBtnText}>{t('manager.delete')}</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
@@ -145,7 +234,9 @@ export const MedicationManagerBottomSheet: React.FC<MedicationManagerBottomSheet
                     {/* Meta Row */}
                     <View style={styles.medMetaRow}>
                       <Text style={styles.frequencyBadge}>
-                        {t(`form.frequencies.${med.frequency}`)}
+                        {med.frequency.startsWith('custom:')
+                          ? med.frequency.slice('custom:'.length)
+                          : t(`form.frequencies.${med.frequency}`)}
                       </Text>
                       {med.times && med.times.length > 0 ? (
                         <View style={styles.timeBadge}>
@@ -159,45 +250,6 @@ export const MedicationManagerBottomSheet: React.FC<MedicationManagerBottomSheet
                         </View>
                       ) : null}
                     </View>
-
-                    {/* Phase Progress Badge (if startDate is set) */}
-                    {(() => {
-                      const progress = calculatePhaseProgress(med);
-                      if (!progress) return null;
-                      const phaseLabel = t(`form.phases.${progress.phaseType}`);
-                      const progressText = progress.durationDays
-                        ? progress.isCompleted
-                          ? t('progress.completed', { total: progress.durationDays })
-                          : t('progress.dayOfTotal', {
-                              current: progress.currentDay,
-                              total: progress.durationDays,
-                            })
-                        : progress.daysElapsed === 0
-                          ? t('progress.startedToday')
-                          : t('progress.daysElapsed', { count: progress.daysElapsed });
-
-                      return (
-                        <View
-                          style={[
-                            styles.progressBadge,
-                            progress.isCompleted && styles.progressBadgeCompleted,
-                          ]}
-                        >
-                          <Sparkles
-                            size={11}
-                            color={progress.isCompleted ? '#059669' : '#6D28D9'}
-                          />
-                          <Text
-                            style={[
-                              styles.progressBadgeText,
-                              progress.isCompleted && styles.progressBadgeTextCompleted,
-                            ]}
-                          >
-                            {progressText} • {phaseLabel}
-                          </Text>
-                        </View>
-                      );
-                    })()}
 
                     {med.instructions && (
                       <Text style={styles.instructionsText}>
@@ -436,26 +488,108 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     marginTop: 2,
   },
-  progressBadge: {
+  deleteConfirmBanner: {
+    marginTop: 12,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 14,
+    padding: 12,
+    gap: 6,
+  },
+  deleteConfirmTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#991B1B',
+  },
+  deleteConfirmDesc: {
+    fontSize: 12,
+    color: '#7F1D1D',
+    lineHeight: 17,
+  },
+  deleteConfirmActions: {
     flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 5,
-    backgroundColor: '#F3E8FF',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    justifyContent: 'flex-end',
+    gap: 8,
     marginTop: 4,
   },
-  progressBadgeCompleted: {
-    backgroundColor: '#ECFDF5',
+  deleteCancelBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  progressBadgeText: {
-    fontSize: 11,
+  deleteCancelText: {
+    fontSize: 12,
     fontWeight: '600',
-    color: '#6D28D9',
+    color: '#475569',
   },
-  progressBadgeTextCompleted: {
-    color: '#059669',
+  deleteConfirmBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: '#EF4444',
+  },
+  deleteConfirmBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  webNotifNotice: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FAF5FF',
+    borderWidth: 1,
+    borderColor: '#E9D5FF',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  webNotifNoticeText: {
+    flex: 1,
+    fontSize: 11.5,
+    color: '#5B21B6',
+    lineHeight: 16,
+  },
+  notifWarningBanner: {
+    marginTop: 10,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 14,
+    padding: 12,
+    gap: 6,
+  },
+  notifWarningHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  notifWarningTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  notifWarningDesc: {
+    fontSize: 11.5,
+    color: '#78350F',
+    lineHeight: 16,
+  },
+  notifEnableBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    backgroundColor: '#D97706',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  notifEnableBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

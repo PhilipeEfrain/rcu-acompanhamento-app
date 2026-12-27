@@ -1,8 +1,9 @@
 import React from "react";
 import { StyleSheet, View, Text, TouchableOpacity } from "react-native";
 import { useTranslation } from "react-i18next";
-import { PlusCircle, CalendarOff } from "lucide-react-native";
+import { PlusCircle, CalendarOff, CalendarCheck, Check, Circle } from "lucide-react-native";
 import { DailySymptomEntry } from "../../domain/health/types";
+import { DailyMedicationDoseItem } from "../../domain/medications/types";
 import { evaluateDailySummary } from "../../domain/health/evaluateCrisis";
 import { isFutureDate } from "../../domain/health/dateUtils";
 import { BowelMovementCard } from "../daily-log/BowelMovementCard";
@@ -10,6 +11,12 @@ import { BowelMovementCard } from "../daily-log/BowelMovementCard";
 interface DayDetailCardProps {
   date: string;
   logs: DailySymptomEntry[];
+  routineItems?: DailyMedicationDoseItem[];
+  onToggleRoutineItem?: (
+    medicationId: string,
+    doseIndex: number,
+    scheduledTime?: string
+  ) => void;
   onAddNewForDay: (date: string) => void;
   onEditEntry: (entry: DailySymptomEntry) => void;
   onDeleteEntry: (id: string) => void;
@@ -18,11 +25,13 @@ interface DayDetailCardProps {
 export const DayDetailCard: React.FC<DayDetailCardProps> = ({
   date,
   logs,
+  routineItems = [],
+  onToggleRoutineItem,
   onAddNewForDay,
   onEditEntry,
   onDeleteEntry,
 }) => {
-  const { t } = useTranslation(["history", "dailyLog", "common"]);
+  const { t } = useTranslation(["history", "dailyLog", "common", "medications"]);
 
   const summary = evaluateDailySummary(date, logs);
   const totalCount = logs.length;
@@ -63,6 +72,59 @@ export const DayDetailCard: React.FC<DayDetailCardProps> = ({
             {t("addPastLog", { ns: "history" })}
           </Text>
         </TouchableOpacity>
+
+        {routineItems.length > 0 && (
+          <View style={styles.routineSection}>
+            <View style={styles.routineSectionHeader}>
+              <CalendarCheck size={15} color="#7B61FF" />
+              <Text style={styles.routineSectionTitle}>
+                {t("medications:title")}
+              </Text>
+            </View>
+            <View style={styles.routineItemsList}>
+              {routineItems.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[
+                    styles.routineItemRow,
+                    item.isTaken && styles.routineItemRowTaken,
+                  ]}
+                  onPress={() =>
+                    onToggleRoutineItem?.(
+                      item.medication.id,
+                      item.doseIndex,
+                      item.scheduledTime
+                    )
+                  }
+                  activeOpacity={0.75}
+                >
+                  {item.isTaken ? (
+                    <View style={styles.routineCheckCircle}>
+                      <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                    </View>
+                  ) : (
+                    <Circle size={18} color="#CBD5E1" />
+                  )}
+                  <View style={styles.routineItemInfo}>
+                    <Text
+                      style={[
+                        styles.routineItemName,
+                        item.isTaken && styles.routineItemNameTaken,
+                      ]}
+                    >
+                      {item.medication.name}
+                    </Text>
+                    <Text style={styles.routineItemMeta}>
+                      {[item.medication.dosage, item.scheduledTime]
+                        .filter(Boolean)
+                        .join(" • ")}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
       </View>
     );
   }
@@ -137,6 +199,59 @@ export const DayDetailCard: React.FC<DayDetailCardProps> = ({
           />
         ))}
       </View>
+
+      {routineItems.length > 0 && (
+        <View style={[styles.routineSection, { marginTop: 12 }]}>
+          <View style={styles.routineSectionHeader}>
+            <CalendarCheck size={15} color="#7B61FF" />
+            <Text style={styles.routineSectionTitle}>
+              {t("medications:title")}
+            </Text>
+          </View>
+          <View style={styles.routineItemsList}>
+            {routineItems.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                style={[
+                  styles.routineItemRow,
+                  item.isTaken && styles.routineItemRowTaken,
+                ]}
+                onPress={() =>
+                  onToggleRoutineItem?.(
+                    item.medication.id,
+                    item.doseIndex,
+                    item.scheduledTime
+                  )
+                }
+                activeOpacity={0.75}
+              >
+                {item.isTaken ? (
+                  <View style={styles.routineCheckCircle}>
+                    <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                  </View>
+                ) : (
+                  <Circle size={18} color="#CBD5E1" />
+                )}
+                <View style={styles.routineItemInfo}>
+                  <Text
+                    style={[
+                      styles.routineItemName,
+                      item.isTaken && styles.routineItemNameTaken,
+                    ]}
+                  >
+                    {item.medication.name}
+                  </Text>
+                  <Text style={styles.routineItemMeta}>
+                    {[item.medication.dosage, item.scheduledTime]
+                      .filter(Boolean)
+                      .join(" • ")}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      )}
     </View>
   );
 };
@@ -263,5 +378,67 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
     color: "#8E63B8",
+  },
+  routineSection: {
+    width: "100%",
+    marginTop: 16,
+    backgroundColor: "#FAF5FF",
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "#E9D5FF",
+    gap: 8,
+  },
+  routineSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  routineSectionTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#5B21B6",
+  },
+  routineItemsList: {
+    gap: 6,
+  },
+  routineItemRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  routineItemRowTaken: {
+    borderColor: "#C4B5FD",
+    backgroundColor: "#F5F3FF",
+  },
+  routineCheckCircle: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: "#7B61FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  routineItemInfo: {
+    flex: 1,
+  },
+  routineItemName: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#1E293B",
+  },
+  routineItemNameTaken: {
+    color: "#5B21B6",
+  },
+  routineItemMeta: {
+    fontSize: 11,
+    color: "#64748B",
+    marginTop: 1,
   },
 });

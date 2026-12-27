@@ -1,6 +1,6 @@
 {
-  "title": "Daily Reminders",
-  "subtitle": "Track and confirm your daily habits and routine",
+  "title": "Daily Care & Routine",
+  "subtitle": "Log your ongoing care, doses, and daily routine reminders",
   "dailyCard": {
     "title": "Today's Reminders",
     "subtitle": "Tap to mark as done",
@@ -29,8 +29,21 @@
       "three_times_daily": "3x Daily",
       "weekly": "Weekly",
       "biweekly": "Every 2 Weeks",
-      "every_eight_weeks": "Every 8 Weeks"
+      "every_four_weeks": "Every 4 Weeks",
+      "every_eight_weeks": "Every 8 Weeks",
+      "custom": "Custom"
     },
+    "customIntervalLabel": "Set custom interval",
+    "customEveryPrefix": "Every",
+    "customSummary": "Every {{count}} {{unit}}",
+    "customUnits": {
+      "days": "days",
+      "weeks": "weeks",
+      "months": "months"
+    },
+    "addTime": "Add time",
+    "startDateLabel": "Start / reference date",
+    "startDatePlaceholder": "DD-MM-YYYY",
     "timeLabel": "Scheduled Time",
     "timePlaceholder": "08:00",
     "timesLabel": "Scheduled Times",
@@ -39,43 +52,24 @@
     "instructionsLabel": "Instructions or Notes (Optional)",
     "instructionsPlaceholder": "E.g. Take with water in the morning",
     "quickSuggestions": "Routine Suggestions:",
+    "suggestions": {
+      "hydration": { "name": "Morning Hydration", "dosage": "500ml" },
+      "dailyRoutine": { "name": "Daily Routine", "dosage": "1x daily" },
+      "breaks": { "name": "Breaks & Wellness", "dosage": "3x daily" },
+      "weeklyCare": { "name": "Weekly Care", "dosage": "1x weekly" },
+      "fourWeeksCare": { "name": "4-Week Care", "dosage": "1 session" },
+      "eightWeeksCare": { "name": "8-Week Care", "dosage": "1 session" }
+    },
     "saveButton": "Save Reminder",
     "saving": "Saving...",
     "saveError": "Could not save the reminder.",
+    "allowPastDaysLabel": "Mark previous days",
+    "todayChip": "Today",
+    "customDateChip": "Custom",
+    "markTodayTakenLabel": "I already completed today's dose",
+    "markAllPastDaysTakenLabel": "Mark all previous days as completed",
     "cancel": "Cancel",
-    "validationError": "Please fill in the reminder name.",
-    "cycleSectionTitle": "Tracking & Phase (Optional)",
-    "cycleSectionHelper": "Add your start date to track your progress over time in History.",
-    "startDateLabel": "Start Date",
-    "startDatePlaceholder": "YYYY-MM-DD",
-    "startDateToday": "Today",
-    "startDateWeekAgo": "7 days ago",
-    "startDateMonthAgo": "30 days ago",
-    "startDateClear": "Clear",
-    "startDateInvalid": "Please enter a valid date (today or earlier).",
-    "phaseLabel": "Routine Phase",
-    "phases": {
-      "initial": "Initial Phase",
-      "continuous": "Continuous Phase"
-    },
-    "durationLabel": "Planned Duration (Optional)",
-    "durationPlaceholder": "E.g. 14 (blank = ongoing)",
-    "durationUnits": {
-      "days": "Days",
-      "weeks": "Weeks"
-    }
-  },
-  "progress": {
-    "dayOfTotal": "Day {{current}} of {{total}}",
-    "daysElapsed": "{{count}} days active",
-    "startedToday": "Started today",
-    "completed": "Phase completed ({{total}}d)"
-  },
-  "notifications": {
-    "channelName": "Routine Reminders",
-    "reminderTitle": "Routine Reminder",
-    "reminderBody": "{{name}} — scheduled for {{time}}",
-    "markTakenAction": "Mark as done"
+    "validationError": "Please fill in the reminder name."
   },
   "manager": {
     "title": "Reminder Manager",
@@ -90,5 +84,17 @@
     "deleteConfirmMessage": "Are you sure you want to remove this reminder and its history?",
     "emptyActive": "No active reminders.",
     "emptyInactive": "No paused reminders."
+  },
+  "notifications": {
+    "webNotice": "In the browser, reminders appear in your daily checklist. Sound alerts work on the Android/iOS app.",
+    "permissionDeniedTitle": "Reminder alerts are off",
+    "permissionDeniedDesc": "Enable notifications in your device settings to receive alerts at your scheduled times.",
+    "enableButton": "Enable alerts"
+  },
+  "overdue": {
+    "bannerTitle": "Pending routine reminder ({{count}} day)",
+    "bannerTitle_other": "Pending routine reminders ({{count}} days)",
+    "bannerDesc": "You have scheduled care items unmarked on previous days (most recent: {{date}}). Review in History to keep your routine up to date.",
+    "reviewButton": "Review in History"
   }
 }

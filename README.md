@@ -1,8 +1,8 @@
 # 🌸 RCU Acompanhamento
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Expo-SDK%2054-000020?style=for-the-badge&logo=expo&logoColor=white" />
-  <img src="https://img.shields.io/badge/React%20Native-0.81-61DAFB?style=for-the-badge&logo=react&logoColor=black" />
+  <img src="https://img.shields.io/badge/Expo-SDK%2058-000020?style=for-the-badge&logo=expo&logoColor=white" />
+  <img src="https://img.shields.io/badge/React%20Native-0.88-61DAFB?style=for-the-badge&logo=react&logoColor=black" />
   <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white" />
   <img src="https://img.shields.io/badge/SQLite-Local--First-003B57?style=for-the-badge&logo=sqlite&logoColor=white" />
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" />
@@ -101,7 +101,7 @@ O projeto é **100% gratuito, de código aberto, livre de anúncios invasivos e 
 
 | Camada | Tecnologia | Propósito |
 | :--- | :--- | :--- |
-| **Framework** | [React Native](https://reactnative.dev/) (v0.81) + [Expo](https://expo.dev/) (SDK 54) | Desenvolvimento mobile multiplataforma (Android & iOS) |
+| **Framework** | [React Native](https://reactnative.dev/) (v0.88) + [Expo](https://expo.dev/) (SDK 58) | Desenvolvimento mobile multiplataforma (Android & iOS) |
 | **Linguagem** | [TypeScript](https://www.typescriptlang.org/) (v5.9) | Tipagem estática rigorosa e segurança de código |
 | **Armazenamento** | [expo-sqlite](https://docs.expo.dev/versions/latest/sdk/sqlite/) + [Drizzle ORM](https://orm.drizzle.team/) | Banco relacional local com suporte a migrações e índices |
 | **Estado Global** | [Zustand](https://github.com/pmndrs/zustand) | Gerenciamento de estado leve, desacoplado e performático |

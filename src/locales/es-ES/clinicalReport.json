@@ -2,6 +2,8 @@
   "title": "Exportar Resumen para Consulta",
   "subtitle": "Genera un documento PDF de tus notas para llevar a tu consulta",
   "selectPeriod": "Selecciona el período del informe:",
+  "tenesmusShort": "Tenesmo",
+  "bloodMucusShort": "Sangre/Moco",
   "periods": {
     "days15": "Últimos 15 días",
     "days30": "Últimos 30 días",

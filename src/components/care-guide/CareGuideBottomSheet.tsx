@@ -55,11 +55,11 @@ export const CareGuideBottomSheet: React.FC<CareGuideBottomSheetProps> = ({
           <View style={styles.dragIndicator} />
 
           <View style={styles.headerRow}>
-            <View style={styles.headerLeft}>
+            <View style={[styles.headerLeft, { flex: 1 }]}>
               <View style={styles.headerIconWrapper}>
                 <BookOpen size={22} color="#7B61FF" />
               </View>
-              <View>
+              <View style={{ flex: 1 }}>
                 <Text style={styles.headerTitle}>{t('careGuide:title')}</Text>
                 <Text style={styles.headerSubtitle}>{t('careGuide:subtitle')}</Text>
               </View>
@@ -481,7 +481,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     marginTop: 2,
-    maxWidth: 240,
   },
   closeButton: {
     padding: 6,

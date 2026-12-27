@@ -43,7 +43,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "npx -y tsx src/__tests__/qa_validation.js",
+    "test": "npx -y tsx src/__tests__/qa_validation.js && npx -y tsx src/__tests__/web_security.test.ts && npx -y tsx src/__tests__/schedule_utils.test.ts",
     "build:apk": "npx eas-cli build --platform android --profile preview",
     "build:aab": "npx eas-cli build --platform android --profile production"
   },

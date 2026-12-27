@@ -1,6 +1,6 @@
 {
-  "title": "Recordatorios de la Rutina",
-  "subtitle": "Sigue y confirma tus hábitos y recordatorios diarios",
+  "title": "Cuidados y Rutina Diaria",
+  "subtitle": "Registra tus cuidados continuos, dosis y recordatorios del día a día",
   "dailyCard": {
     "title": "Recordatorios del Día",
     "subtitle": "Toca para marcar como completado",
@@ -29,8 +29,21 @@
       "three_times_daily": "3x al día",
       "weekly": "Semanal",
       "biweekly": "Cada 2 semanas",
-      "every_eight_weeks": "Cada 8 semanas"
+      "every_four_weeks": "Cada 4 semanas",
+      "every_eight_weeks": "Cada 8 semanas",
+      "custom": "Personalizada"
     },
+    "customIntervalLabel": "Definir intervalo personalizado",
+    "customEveryPrefix": "Cada",
+    "customSummary": "Cada {{count}} {{unit}}",
+    "customUnits": {
+      "days": "días",
+      "weeks": "semanas",
+      "months": "meses"
+    },
+    "addTime": "Agregar horario",
+    "startDateLabel": "Fecha de inicio / referencia",
+    "startDatePlaceholder": "DD-MM-AAAA",
     "timeLabel": "Horario Habitual",
     "timePlaceholder": "08:00",
     "timesLabel": "Horarios Programados",
@@ -39,43 +52,24 @@
     "instructionsLabel": "Instrucciones u Observaciones (Opcional)",
     "instructionsPlaceholder": "Ej: Tomar con agua por la mañana",
     "quickSuggestions": "Sugerencias de rutina:",
+    "suggestions": {
+      "hydration": { "name": "Hidratación Matinal", "dosage": "500ml" },
+      "dailyRoutine": { "name": "Rutina Diaria", "dosage": "1x al día" },
+      "breaks": { "name": "Pausas y Bienestar", "dosage": "3x al día" },
+      "weeklyCare": { "name": "Cuidado Semanal", "dosage": "1x por semana" },
+      "fourWeeksCare": { "name": "Cuidado (4 sem.)", "dosage": "1 aplicación" },
+      "eightWeeksCare": { "name": "Cuidado (8 sem.)", "dosage": "1 aplicación" }
+    },
     "saveButton": "Guardar Recordatorio",
     "saving": "Guardando...",
     "saveError": "No se pudo guardar el recordatorio.",
+    "allowPastDaysLabel": "Marcar días anteriores",
+    "todayChip": "Hoy",
+    "customDateChip": "Personalizado",
+    "markTodayTakenLabel": "Ya completé la dosis de hoy",
+    "markAllPastDaysTakenLabel": "Marcar todos los días anteriores como completados",
     "cancel": "Cancelar",
-    "validationError": "Por favor, completa el nombre del recordatorio.",
-    "cycleSectionTitle": "Seguimiento y Fase (Opcional)",
-    "cycleSectionHelper": "Indica cuándo empezaste para seguir tu evolución en el Historial.",
-    "startDateLabel": "Fecha de Inicio",
-    "startDatePlaceholder": "DD/MM/AAAA",
-    "startDateToday": "Hoy",
-    "startDateWeekAgo": "Hace 7 días",
-    "startDateMonthAgo": "Hace 30 días",
-    "startDateClear": "Limpiar",
-    "startDateInvalid": "Ingresa una fecha válida en formato DD/MM/AAAA (hoy o anterior).",
-    "phaseLabel": "Fase de la Rutina",
-    "phases": {
-      "initial": "Fase Inicial",
-      "continuous": "Fase Continua"
-    },
-    "durationLabel": "Duración Prevista (Opcional)",
-    "durationPlaceholder": "Ej: 14 (vacío = continuo)",
-    "durationUnits": {
-      "days": "Días",
-      "weeks": "Semanas"
-    }
-  },
-  "progress": {
-    "dayOfTotal": "Día {{current}} de {{total}}",
-    "daysElapsed": "Hace {{count}} días",
-    "startedToday": "Iniciado hoy",
-    "completed": "Plazo completado ({{total}}d)"
-  },
-  "notifications": {
-    "channelName": "Recordatorios de la Rutina",
-    "reminderTitle": "Recordatorio de la Rutina",
-    "reminderBody": "{{name}} — horario programado: {{time}}",
-    "markTakenAction": "Marcar como completado"
+    "validationError": "Por favor, completa el nombre del recordatorio."
   },
   "manager": {
     "title": "Gestor de Recordatorios",
@@ -90,5 +84,17 @@
     "deleteConfirmMessage": "¿Realmente deseas eliminar este recordatorio y su historial?",
     "emptyActive": "Ningún recordatorio activo.",
     "emptyInactive": "Ningún recordatorio pausado."
+  },
+  "notifications": {
+    "webNotice": "En el navegador, los recordatorios aparecen en tu lista diaria. Las alertas sonoras funcionan en la app Android/iOS.",
+    "permissionDeniedTitle": "Alertas de recordatorios desactivadas",
+    "permissionDeniedDesc": "Activa las notificaciones en los ajustes de tu dispositivo para recibir avisos en tus horarios.",
+    "enableButton": "Activar alertas"
+  },
+  "overdue": {
+    "bannerTitle": "Recordatorio de rutina pendiente ({{count}} día)",
+    "bannerTitle_other": "Recordatorios de rutina pendientes ({{count}} días)",
+    "bannerDesc": "Tienes cuidados programados sin marcar en días anteriores (más reciente: {{date}}). Revisa en el Historial para mantener tu rutina al día.",
+    "reviewButton": "Revisar en Historial"
   }
 }

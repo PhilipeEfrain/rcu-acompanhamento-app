@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,15 +10,45 @@ import {
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Calendar, CalendarCheck, ChevronLeft, ChevronRight, Clock, Sparkles, X } from 'lucide-react-native';
-import {
-  Medication,
-  MedicationFrequency,
-  MedicationPhaseType,
-} from '../../domain/medications/types';
+import { CalendarCheck, Check, Clock, Plus, Sparkles, X } from 'lucide-react-native';
+import { Medication, MedicationFrequency } from '../../domain/medications/types';
 import { getDefaultTimesForFrequency } from '../../storage/medicationRepository';
-import { getLocalDateString, isFutureDate } from '../../domain/health/dateUtils';
-import { isValidLocalDateString, shiftLocalDate } from '../../domain/medications/evolutionCalculator';
+import { getLocalDateString } from '../../domain/health/dateUtils';
+import {
+  addDaysToYmd,
+  getAnchorDate,
+  isDailyFrequency,
+  MIN_ROUTINE_START_DATE,
+} from '../../domain/medications/scheduleUtils';
+
+function ymdToDmy(ymd: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+}
+
+function dmyToYmd(dmy: string): string | null {
+  const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(dmy.trim());
+  if (!m) return null;
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  const year = Number(m[3]);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== month - 1 ||
+    dt.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+function formatDmyInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}-${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+}
 
 interface MedicationModalProps {
   visible: boolean;
@@ -32,73 +60,26 @@ interface MedicationModalProps {
     frequency: MedicationFrequency;
     times: string[];
     time?: string;
-    instructions?: string;
     startDate?: string;
-    phaseType?: MedicationPhaseType;
-    durationDays?: number | null;
+    markTodayTaken?: boolean;
+    markAllPastDaysTaken?: boolean;
+    instructions?: string;
   }) => Promise<void>;
   onClose: () => void;
 }
 
-type DurationUnit = 'days' | 'weeks';
-
-function formatIsoToDisplay(isoDate: string, useDayFirst: boolean): string {
-  if (!isValidLocalDateString(isoDate)) return '';
-  if (!useDayFirst) return isoDate;
-  const [y, m, d] = isoDate.split('-');
-  return `${d}/${m}/${y}`;
-}
-
-function parseUserDateToIso(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    return isValidLocalDateString(trimmed) ? trimmed : null;
-  }
-
-  const dmyMatch = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
-  if (dmyMatch) {
-    const [, dd, mm, yyyy] = dmyMatch;
-    const iso = `${yyyy}-${mm}-${dd}`;
-    return isValidLocalDateString(iso) ? iso : null;
-  }
-
-  return null;
-}
-
-function maskDateInput(raw: string, useDayFirst: boolean): string {
-  const digits = raw.replace(/\D/g, '').slice(0, 8);
-  if (useDayFirst) {
-    if (digits.length <= 2) return digits;
-    if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-    return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
-  }
-  if (digits.length <= 4) return digits;
-  if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
-  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
-}
-
-function maskTimeInput(raw: string): string {
-  const digits = raw.replace(/\D/g, '').slice(0, 4);
-  if (digits.length === 0) return '';
-  if (digits.length <= 2) {
-    if (digits.length === 2) {
-      const hours = Math.min(23, parseInt(digits, 10));
-      return String(hours).padStart(2, '0');
-    }
-    return digits;
-  }
-  const hours = Math.min(23, parseInt(digits.slice(0, 2), 10));
-  const hoursStr = String(hours).padStart(2, '0');
-  const minsRaw = digits.slice(2);
-  if (minsRaw.length === 1) {
-    const firstMin = Math.min(5, parseInt(minsRaw, 10));
-    return `${hoursStr}:${firstMin}`;
-  }
-  const mins = Math.min(59, parseInt(minsRaw, 10));
-  return `${hoursStr}:${String(mins).padStart(2, '0')}`;
-}
+const COMMON_SUGGESTIONS: Array<{
+  key: string;
+  frequency: MedicationFrequency;
+  times: string[];
+}> = [
+  { key: 'hydration', frequency: 'daily', times: ['08:00'] },
+  { key: 'dailyRoutine', frequency: 'daily', times: ['09:00'] },
+  { key: 'breaks', frequency: 'three_times_daily', times: ['08:00', '14:00', '20:00'] },
+  { key: 'weeklyCare', frequency: 'weekly', times: ['08:00'] },
+  { key: 'fourWeeksCare', frequency: 'every_four_weeks', times: ['08:00'] },
+  { key: 'eightWeeksCare', frequency: 'every_eight_weeks', times: ['08:00'] },
+];
 
 export const MedicationModal: React.FC<MedicationModalProps> = ({
   visible,
@@ -106,181 +87,142 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
   onSave,
   onClose,
 }) => {
-  const { t, i18n } = useTranslation(['medications', 'common', 'history']);
-  const useDayFirst = !i18n.language.startsWith('en');
+  const { t } = useTranslation('medications');
 
   const [name, setName] = useState('');
   const [dosage, setDosage] = useState('');
   const [frequency, setFrequency] = useState<MedicationFrequency>('daily');
-  const [times, setTimes] = useState<string[]>(['']);
+  const [customInterval, setCustomInterval] = useState('1');
+  const [customUnit, setCustomUnit] = useState<'days' | 'weeks' | 'months'>('weeks');
+  const [startDateMode, setStartDateMode] = useState<'today' | 'custom'>('today');
+  const [customStartDateText, setCustomStartDateText] = useState(() =>
+    ymdToDmy(getLocalDateString())
+  );
+  const [allowPastDays, setAllowPastDays] = useState(false);
+  const [markTodayTaken, setMarkTodayTaken] = useState(false);
+  const [markAllPastDaysTaken, setMarkAllPastDaysTaken] = useState(false);
+  const [times, setTimes] = useState<string[]>(['08:00']);
   const [instructions, setInstructions] = useState('');
-  const [startDateInput, setStartDateInput] = useState('');
-  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-  const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
-  const [phaseType, setPhaseType] = useState<MedicationPhaseType>('continuous');
-  const [durationInput, setDurationInput] = useState('');
-  const [durationUnit, setDurationUnit] = useState<DurationUnit>('days');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    setIsCalendarOpen(false);
     if (medication) {
       setName(medication.name);
       setDosage(medication.dosage);
-      setFrequency(medication.frequency);
+      if (medication.frequency.startsWith('custom:')) {
+        setFrequency('custom');
+        const raw = medication.frequency.slice('custom:'.length);
+        const match = raw.match(/(\d+)\s*(dia|dias|day|days|semana|semanas|week|weeks|m[eê]s|meses|month|months)/i);
+        if (match) {
+          setCustomInterval(match[1]);
+          const u = match[2].toLowerCase();
+          if (u.startsWith('d')) setCustomUnit('days');
+          else if (u.startsWith('m')) setCustomUnit('months');
+          else setCustomUnit('weeks');
+        } else {
+          setCustomInterval('1');
+          setCustomUnit('weeks');
+        }
+      } else {
+        setFrequency(medication.frequency);
+        setCustomInterval('1');
+        setCustomUnit('weeks');
+      }
       const initialTimes =
         medication.times && medication.times.length > 0
           ? medication.times
           : getDefaultTimesForFrequency(medication.frequency, medication.time);
       setTimes(initialTimes);
-      setInstructions(medication.instructions || '');
-      setStartDateInput(
-        medication.startDate ? formatIsoToDisplay(medication.startDate, useDayFirst) : ''
+      const todayStr = getLocalDateString();
+      const existingStart =
+        medication.startDate || getLocalDateString(new Date(medication.createdAt));
+      const isTodayStart = existingStart === todayStr;
+      setStartDateMode(isTodayStart ? 'today' : 'custom');
+      setCustomStartDateText(ymdToDmy(existingStart));
+      setAllowPastDays(
+        Boolean(medication.startDate) || !isDailyFrequency(medication.frequency)
       );
-      if (medication.startDate && isValidLocalDateString(medication.startDate)) {
-        const [y, m] = medication.startDate.split('-').map(Number);
-        setCalendarMonth(new Date(y, m - 1, 1));
-      } else {
-        setCalendarMonth(new Date());
-      }
-      setPhaseType(medication.phaseType || 'continuous');
-      if (medication.durationDays && medication.durationDays > 0) {
-        if (medication.durationDays % 7 === 0 && medication.durationDays >= 14) {
-          setDurationUnit('weeks');
-          setDurationInput(String(medication.durationDays / 7));
-        } else {
-          setDurationUnit('days');
-          setDurationInput(String(medication.durationDays));
-        }
-      } else {
-        setDurationUnit('days');
-        setDurationInput('');
-      }
+      setMarkTodayTaken(false);
+      setMarkAllPastDaysTaken(false);
+      setInstructions(medication.instructions || '');
     } else {
       setName('');
       setDosage('');
       setFrequency('daily');
-      setTimes(['']);
+      setCustomInterval('1');
+      setCustomUnit('weeks');
+      setStartDateMode('today');
+      setCustomStartDateText(ymdToDmy(getLocalDateString()));
+      setAllowPastDays(false);
+      setMarkTodayTaken(false);
+      setMarkAllPastDaysTaken(false);
+      setTimes(['08:00']);
       setInstructions('');
-      setStartDateInput('');
-      setCalendarMonth(new Date());
-      setPhaseType('continuous');
-      setDurationUnit('days');
-      setDurationInput('');
     }
-  }, [medication, visible, useDayFirst]);
+  }, [medication, visible]);
 
   const handleFrequencyChange = (newFreq: MedicationFrequency) => {
     setFrequency(newFreq);
-    const defaultTimes = getDefaultTimesForFrequency(newFreq);
-    setTimes(medication ? defaultTimes : defaultTimes.map(() => ''));
+    if (newFreq === 'custom') {
+      if (times.length === 0) setTimes(['08:00']);
+      return;
+    }
+    const defaultTimes = getDefaultTimesForFrequency(newFreq, times[0]);
+    setTimes(defaultTimes);
   };
 
   const handleTimeChange = (index: number, val: string) => {
     const updated = [...times];
-    updated[index] = maskTimeInput(val);
+    updated[index] = val;
     setTimes(updated);
   };
 
-  const handleSelectQuickStartDate = (offsetDays: number) => {
-    const today = getLocalDateString();
-    const targetIso = offsetDays === 0 ? today : shiftLocalDate(today, offsetDays);
-    setStartDateInput(formatIsoToDisplay(targetIso, useDayFirst));
-    const [y, m] = targetIso.split('-').map(Number);
-    setCalendarMonth(new Date(y, m - 1, 1));
-    setIsCalendarOpen(false);
+  const handleAddTime = () => {
+    setTimes([...times, '12:00']);
   };
 
-  const handleStartDateTextChange = (raw: string) => {
-    const masked = maskDateInput(raw, useDayFirst);
-    setStartDateInput(masked);
-    const parsed = parseUserDateToIso(masked);
-    if (parsed && !isFutureDate(parsed)) {
-      const [y, m] = parsed.split('-').map(Number);
-      setCalendarMonth(new Date(y, m - 1, 1));
-    }
+  const handleRemoveTime = (index: number) => {
+    if (times.length <= 1) return;
+    setTimes(times.filter((_, idx) => idx !== index));
   };
 
-  const handleSelectCalendarDay = (isoDate: string) => {
-    setStartDateInput(formatIsoToDisplay(isoDate, useDayFirst));
-    setIsCalendarOpen(false);
+  const handleApplySuggestion = (sug: (typeof COMMON_SUGGESTIONS)[number]) => {
+    setName(t(`form.suggestions.${sug.key}.name`));
+    setDosage(t(`form.suggestions.${sug.key}.dosage`));
+    setFrequency(sug.frequency);
+    setTimes(sug.times);
   };
-
-  const selectedStartIso = parseUserDateToIso(startDateInput);
-  const todayIso = getLocalDateString();
-  const calYear = calendarMonth.getFullYear();
-  const calMonth = calendarMonth.getMonth();
-  const nowDate = new Date();
-  const isCurrentOrFutureMonth =
-    calYear > nowDate.getFullYear() ||
-    (calYear === nowDate.getFullYear() && calMonth >= nowDate.getMonth());
-
-  const monthNames = [
-    t('history:months.jan'),
-    t('history:months.feb'),
-    t('history:months.mar'),
-    t('history:months.apr'),
-    t('history:months.may'),
-    t('history:months.jun'),
-    t('history:months.jul'),
-    t('history:months.aug'),
-    t('history:months.sep'),
-    t('history:months.oct'),
-    t('history:months.nov'),
-    t('history:months.dec'),
-  ];
-
-  const weekDays = [
-    t('history:weekDays.sun'),
-    t('history:weekDays.mon'),
-    t('history:weekDays.tue'),
-    t('history:weekDays.wed'),
-    t('history:weekDays.thu'),
-    t('history:weekDays.fri'),
-    t('history:weekDays.sat'),
-  ];
-
-  const firstDayOfWeek = new Date(calYear, calMonth, 1).getDay();
-  const daysInCalMonth = new Date(calYear, calMonth + 1, 0).getDate();
-  const calendarCells: (number | null)[] = [];
-  for (let i = 0; i < firstDayOfWeek; i++) {
-    calendarCells.push(null);
-  }
-  for (let d = 1; d <= daysInCalMonth; d++) {
-    calendarCells.push(d);
-  }
 
   const handleSave = async () => {
     if (!name.trim()) {
-      Alert.alert(t('medications:form.addTitle'), t('medications:form.validationError'));
+      Alert.alert(t('form.addTitle'), t('form.validationError'));
       return;
     }
 
-    let normalizedStartDate: string | undefined;
-    if (startDateInput.trim()) {
-      const parsed = parseUserDateToIso(startDateInput);
-      if (!parsed || isFutureDate(parsed)) {
-        Alert.alert(t('medications:form.startDateLabel'), t('medications:form.startDateInvalid'));
-        return;
-      }
-      normalizedStartDate = parsed;
-    }
-
-    let parsedDurationDays: number | null = null;
-    if (durationInput.trim()) {
-      const numeric = parseInt(durationInput.trim(), 10);
-      if (Number.isFinite(numeric) && numeric > 0) {
-        parsedDurationDays = durationUnit === 'weeks' ? numeric * 7 : numeric;
-      }
-    }
-
-    // Clean times (fallback to default slot time if left blank)
-    const defaultSlots = getDefaultTimesForFrequency(frequency);
-    const cleanedTimes = times.map((timeItem, idx) => {
-      const trimmed = timeItem.trim();
-      if (/^\d{2}:\d{2}$/.test(trimmed)) return trimmed;
-      return defaultSlots[idx] || '08:00';
+    // Clean times
+    const cleanedTimes = times.map((t) => t.trim() || '08:00');
+    const parsedInterval = Math.max(1, parseInt(customInterval, 10) || 1);
+    const customLabel = t('form.customSummary', {
+      count: parsedInterval,
+      unit: t(`form.customUnits.${customUnit}`),
     });
+    const resolvedFrequency: MedicationFrequency =
+      frequency === 'custom'
+        ? (`custom:${customLabel}` as MedicationFrequency)
+        : frequency;
+
+    const todayStr = getLocalDateString();
+    let parsedCustomStart =
+      startDateMode === 'custom' ? dmyToYmd(customStartDateText) || todayStr : todayStr;
+    if (parsedCustomStart < MIN_ROUTINE_START_DATE) {
+      parsedCustomStart = MIN_ROUTINE_START_DATE;
+    } else if (parsedCustomStart > todayStr) {
+      parsedCustomStart = todayStr;
+    }
+    const resolvedStartDate =
+      allowPastDays || !isDailyFrequency(resolvedFrequency)
+        ? parsedCustomStart
+        : undefined;
 
     setIsSaving(true);
     try {
@@ -288,17 +230,20 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
         id: medication?.id,
         name: name.trim(),
         dosage: dosage.trim(),
-        frequency,
+        frequency: resolvedFrequency,
         times: cleanedTimes,
         time: cleanedTimes[0],
+        startDate: resolvedStartDate,
+        markTodayTaken: !medication && markTodayTaken,
+        markAllPastDaysTaken:
+          (allowPastDays || !isDailyFrequency(resolvedFrequency)) &&
+          startDateMode === 'custom' &&
+          markAllPastDaysTaken,
         instructions: instructions.trim() || undefined,
-        startDate: normalizedStartDate,
-        phaseType: normalizedStartDate ? phaseType : undefined,
-        durationDays: normalizedStartDate ? parsedDurationDays : null,
       });
       onClose();
     } catch {
-      Alert.alert(t('common:error'), t('medications:form.saveError'));
+      Alert.alert(t('common:error', { defaultValue: 'Erro' }), t('form.saveError'));
     } finally {
       setIsSaving(false);
     }
@@ -310,15 +255,14 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
     { key: 'three_times_daily', label: t('form.frequencies.three_times_daily') },
     { key: 'weekly', label: t('form.frequencies.weekly') },
     { key: 'biweekly', label: t('form.frequencies.biweekly') },
+    { key: 'every_four_weeks', label: t('form.frequencies.every_four_weeks') },
     { key: 'every_eight_weeks', label: t('form.frequencies.every_eight_weeks') },
+    { key: 'custom', label: t('form.frequencies.custom') },
   ];
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior="padding"
-      >
+      <View style={styles.overlay}>
         <View style={styles.modalCard}>
           <View style={styles.dragIndicator} />
 
@@ -329,7 +273,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
                 <CalendarCheck size={18} color="#7B61FF" />
               </View>
               <Text style={styles.title}>
-                {medication ? t('medications:form.editTitle') : t('medications:form.addTitle')}
+                {medication ? t('form.editTitle') : t('form.addTitle')}
               </Text>
             </View>
             <TouchableOpacity
@@ -341,18 +285,40 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
             </TouchableOpacity>
           </View>
 
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-          >
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+            {/* Quick Suggestions */}
+            {!medication && (
+              <View style={styles.suggestionsContainer}>
+                <View style={styles.suggestionHeader}>
+                  <Sparkles size={13} color="#7B61FF" />
+                  <Text style={styles.suggestionTitle}>
+                    {t('form.quickSuggestions')}
+                  </Text>
+                </View>
+                <View style={styles.suggestionChips}>
+                  {COMMON_SUGGESTIONS.map((sug, idx) => (
+                    <TouchableOpacity
+                      key={`sug-${idx}`}
+                      style={styles.suggestionChip}
+                      onPress={() => handleApplySuggestion(sug)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.suggestionChipText}>
+                        {t(`form.suggestions.${sug.key}.name`)}{' '}
+                        {t(`form.suggestions.${sug.key}.dosage`)} ({sug.times.length}x)
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            )}
+
             {/* Name Input */}
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>{t('medications:form.nameLabel')} *</Text>
+              <Text style={styles.label}>{t('form.nameLabel')} *</Text>
               <TextInput
                 style={styles.input}
-                placeholder={t('medications:form.namePlaceholder')}
+                placeholder={t('form.namePlaceholder')}
                 placeholderTextColor="#94A3B8"
                 value={name}
                 onChangeText={setName}
@@ -361,10 +327,10 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
 
             {/* Dosage Input */}
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>{t('medications:form.dosageLabel')}</Text>
+              <Text style={styles.label}>{t('form.dosageLabel')}</Text>
               <TextInput
                 style={styles.input}
-                placeholder={t('medications:form.dosagePlaceholder')}
+                placeholder={t('form.dosagePlaceholder')}
                 placeholderTextColor="#94A3B8"
                 value={dosage}
                 onChangeText={setDosage}
@@ -399,6 +365,153 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
                   );
                 })}
               </View>
+
+              {frequency === 'custom' && (
+                <View style={styles.customFreqBox}>
+                  <Text style={styles.customFreqLabel}>{t('form.customIntervalLabel')}</Text>
+                  <View style={styles.customIntervalRow}>
+                    <Text style={styles.customPrefixText}>{t('form.customEveryPrefix')}</Text>
+                    <TextInput
+                      style={styles.customNumberInput}
+                      keyboardType="numeric"
+                      value={customInterval}
+                      onChangeText={(val) => setCustomInterval(val.replace(/[^0-9]/g, ''))}
+                      maxLength={3}
+                      placeholder="1"
+                      placeholderTextColor="#94A3B8"
+                    />
+                    <View style={styles.customUnitRow}>
+                      {(['days', 'weeks', 'months'] as const).map((unit) => {
+                        const active = customUnit === unit;
+                        return (
+                          <TouchableOpacity
+                            key={unit}
+                            style={[
+                              styles.customUnitChip,
+                              active && styles.customUnitChipSelected,
+                            ]}
+                            onPress={() => setCustomUnit(unit)}
+                            activeOpacity={0.7}
+                          >
+                            <Text
+                              style={[
+                                styles.customUnitText,
+                                active && styles.customUnitTextSelected,
+                              ]}
+                            >
+                              {t(`form.customUnits.${unit}`)}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+                </View>
+              )}
+
+              <TouchableOpacity
+                style={styles.checkboxRow}
+                onPress={() => setAllowPastDays((prev) => !prev)}
+                activeOpacity={0.7}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: allowPastDays }}
+              >
+                <View style={[styles.checkboxBox, allowPastDays && styles.checkboxBoxChecked]}>
+                  {allowPastDays && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
+                </View>
+                <Text style={styles.checkboxLabel}>{t('form.allowPastDaysLabel')}</Text>
+              </TouchableOpacity>
+
+              {(allowPastDays || !isDailyFrequency(frequency)) && (
+                <View style={styles.startDateBox}>
+                  <Text style={styles.customFreqLabel}>{t('form.startDateLabel')}</Text>
+                  <View style={styles.quickDateRow}>
+                    <TouchableOpacity
+                      style={[
+                        styles.quickDateChip,
+                        startDateMode === 'today' && styles.quickDateChipActive,
+                      ]}
+                      onPress={() => setStartDateMode('today')}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.quickDateText,
+                          startDateMode === 'today' && styles.quickDateTextActive,
+                        ]}
+                      >
+                        {t('form.todayChip')}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.quickDateChip,
+                        startDateMode === 'custom' && styles.quickDateChipActive,
+                      ]}
+                      onPress={() => setStartDateMode('custom')}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.quickDateText,
+                          startDateMode === 'custom' && styles.quickDateTextActive,
+                        ]}
+                      >
+                        {t('form.customDateChip')}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  {startDateMode === 'custom' && (
+                    <>
+                      <TextInput
+                        style={styles.input}
+                        placeholder={t('form.startDatePlaceholder')}
+                        placeholderTextColor="#94A3B8"
+                        keyboardType="numeric"
+                        value={customStartDateText}
+                        onChangeText={(val) => setCustomStartDateText(formatDmyInput(val))}
+                        maxLength={10}
+                      />
+                      <TouchableOpacity
+                        style={styles.checkboxRow}
+                        onPress={() => setMarkAllPastDaysTaken((prev) => !prev)}
+                        activeOpacity={0.7}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: markAllPastDaysTaken }}
+                      >
+                        <View
+                          style={[
+                            styles.checkboxBox,
+                            markAllPastDaysTaken && styles.checkboxBoxChecked,
+                          ]}
+                        >
+                          {markAllPastDaysTaken && (
+                            <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                          )}
+                        </View>
+                        <Text style={styles.checkboxLabel}>
+                          {t('form.markAllPastDaysTakenLabel')}
+                        </Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                </View>
+              )}
+
+              {!medication && (
+                <TouchableOpacity
+                  style={styles.checkboxRow}
+                  onPress={() => setMarkTodayTaken((prev) => !prev)}
+                  activeOpacity={0.7}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: markTodayTaken }}
+                >
+                  <View style={[styles.checkboxBox, markTodayTaken && styles.checkboxBoxChecked]}>
+                    {markTodayTaken && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
+                  </View>
+                  <Text style={styles.checkboxLabel}>{t('form.markTodayTakenLabel')}</Text>
+                </TouchableOpacity>
+              )}
             </View>
 
             {/* Multiple Scheduled Dose Times (Issue #6 Update) */}
@@ -423,248 +536,43 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
                       </Text>
                       <TextInput
                         style={styles.timeInput}
-                        placeholder={getDefaultTimesForFrequency(frequency)[idx] || '08:00'}
+                        placeholder="08:00"
                         placeholderTextColor="#94A3B8"
                         value={timeVal}
                         onChangeText={(val) => handleTimeChange(idx, val)}
-                        keyboardType="number-pad"
-                        returnKeyType="done"
                         maxLength={5}
                       />
                     </View>
+                    {frequency === 'custom' && times.length > 1 && (
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={() => handleRemoveTime(idx)}
+                        style={styles.removeTimeButton}
+                      >
+                        <X size={14} color="#EF4444" />
+                      </TouchableOpacity>
+                    )}
                   </View>
                 ))}
-              </View>
-            </View>
-
-            {/* Cycle & Phase Tracking (Optional) */}
-            <View style={styles.cycleCard}>
-              <View style={styles.labelWithIcon}>
-                <Sparkles size={14} color="#7B61FF" />
-                <Text style={styles.cycleTitle}>{t('medications:form.cycleSectionTitle')}</Text>
-              </View>
-              <Text style={styles.helperText}>{t('medications:form.cycleSectionHelper')}</Text>
-
-              {/* Start Date */}
-              <View style={styles.cycleSubGroup}>
-                <View style={styles.labelWithIcon}>
-                  <Calendar size={13} color="#64748B" />
-                  <Text style={styles.label}>{t('medications:form.startDateLabel')}</Text>
-                </View>
-                <View style={styles.dateInputRow}>
-                  <TextInput
-                    style={[styles.input, styles.dateTextInput]}
-                    placeholder={t('medications:form.startDatePlaceholder')}
-                    placeholderTextColor="#94A3B8"
-                    value={startDateInput}
-                    onChangeText={handleStartDateTextChange}
-                    keyboardType="number-pad"
-                    maxLength={10}
-                  />
+                {frequency === 'custom' && (
                   <TouchableOpacity
-                    style={[
-                      styles.calendarToggleBtn,
-                      isCalendarOpen && styles.calendarToggleBtnActive,
-                    ]}
-                    onPress={() => setIsCalendarOpen((prev) => !prev)}
-                    activeOpacity={0.75}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('medications:form.startDateLabel')}
+                    activeOpacity={0.7}
+                    onPress={handleAddTime}
+                    style={styles.addTimeButton}
                   >
-                    <Calendar size={18} color={isCalendarOpen ? '#FFFFFF' : '#7B61FF'} />
+                    <Plus size={14} color="#7B61FF" />
+                    <Text style={styles.addTimeText}>{t('form.addTime')}</Text>
                   </TouchableOpacity>
-                </View>
-
-                {/* Inline Mini Calendar Picker */}
-                {isCalendarOpen && (
-                  <View style={styles.miniCalendar}>
-                    <View style={styles.miniCalHeader}>
-                      <TouchableOpacity
-                        style={styles.miniCalNavBtn}
-                        onPress={() => setCalendarMonth(new Date(calYear, calMonth - 1, 1))}
-                        activeOpacity={0.7}
-                      >
-                        <ChevronLeft size={18} color="#7B61FF" />
-                      </TouchableOpacity>
-                      <Text style={styles.miniCalMonthTitle}>
-                        {monthNames[calMonth]} {calYear}
-                      </Text>
-                      <TouchableOpacity
-                        style={[
-                          styles.miniCalNavBtn,
-                          isCurrentOrFutureMonth && styles.miniCalNavBtnDisabled,
-                        ]}
-                        disabled={isCurrentOrFutureMonth}
-                        onPress={() => setCalendarMonth(new Date(calYear, calMonth + 1, 1))}
-                        activeOpacity={0.7}
-                      >
-                        <ChevronRight
-                          size={18}
-                          color={isCurrentOrFutureMonth ? '#CBD5E1' : '#7B61FF'}
-                        />
-                      </TouchableOpacity>
-                    </View>
-
-                    <View style={styles.miniCalWeekRow}>
-                      {weekDays.map((wd, idx) => (
-                        <Text key={`wd-${idx}`} style={styles.miniCalWeekText}>
-                          {wd}
-                        </Text>
-                      ))}
-                    </View>
-
-                    <View style={styles.miniCalGrid}>
-                      {calendarCells.map((day, idx) => {
-                        if (day === null) {
-                          return <View key={`empty-${idx}`} style={styles.miniCalCell} />;
-                        }
-                        const mStr = String(calMonth + 1).padStart(2, '0');
-                        const dStr = String(day).padStart(2, '0');
-                        const cellIso = `${calYear}-${mStr}-${dStr}`;
-                        const isFuture = isFutureDate(cellIso);
-                        const isSelected = selectedStartIso === cellIso;
-                        const isToday = cellIso === todayIso;
-
-                        return (
-                          <TouchableOpacity
-                            key={cellIso}
-                            style={[
-                              styles.miniCalCell,
-                              isToday && !isSelected && styles.miniCalCellToday,
-                              isSelected && styles.miniCalCellSelected,
-                            ]}
-                            disabled={isFuture}
-                            onPress={() => handleSelectCalendarDay(cellIso)}
-                            activeOpacity={0.7}
-                          >
-                            <Text
-                              style={[
-                                styles.miniCalDayText,
-                                isFuture && styles.miniCalDayDisabled,
-                                isSelected && styles.miniCalDaySelected,
-                              ]}
-                            >
-                              {day}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </View>
                 )}
-
-                <View style={styles.quickDateRow}>
-                  <TouchableOpacity
-                    style={styles.quickDateChip}
-                    onPress={() => handleSelectQuickStartDate(0)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.quickDateChipText}>
-                      {t('medications:form.startDateToday')}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.quickDateChip}
-                    onPress={() => handleSelectQuickStartDate(-7)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.quickDateChipText}>
-                      {t('medications:form.startDateWeekAgo')}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.quickDateChip}
-                    onPress={() => handleSelectQuickStartDate(-30)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.quickDateChipText}>
-                      {t('medications:form.startDateMonthAgo')}
-                    </Text>
-                  </TouchableOpacity>
-                  {startDateInput.trim().length > 0 && (
-                    <TouchableOpacity
-                      style={[styles.quickDateChip, styles.quickDateClearChip]}
-                      onPress={() => setStartDateInput('')}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={styles.quickDateClearText}>
-                        {t('medications:form.startDateClear')}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
-
-              {/* Phase Selector */}
-              <View style={styles.cycleSubGroup}>
-                <Text style={styles.label}>{t('medications:form.phaseLabel')}</Text>
-                <View style={styles.phaseRow}>
-                  {(['initial', 'continuous'] as MedicationPhaseType[]).map((phase) => {
-                    const isSelected = phaseType === phase;
-                    return (
-                      <TouchableOpacity
-                        key={phase}
-                        style={[
-                          styles.phaseChip,
-                          isSelected && styles.phaseChipSelected,
-                        ]}
-                        onPress={() => setPhaseType(phase)}
-                        activeOpacity={0.7}
-                      >
-                        <Text
-                          style={[
-                            styles.phaseChipText,
-                            isSelected && styles.phaseChipTextSelected,
-                          ]}
-                        >
-                          {t(`medications:form.phases.${phase}`)}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-
-              {/* Optional Duration */}
-              <View style={styles.cycleSubGroup}>
-                <Text style={styles.label}>{t('medications:form.durationLabel')}</Text>
-                <View style={styles.durationRow}>
-                  <TextInput
-                    style={[styles.input, styles.durationInput]}
-                    placeholder={t('medications:form.durationPlaceholder')}
-                    placeholderTextColor="#94A3B8"
-                    value={durationInput}
-                    onChangeText={(val) => setDurationInput(val.replace(/[^0-9]/g, ''))}
-                    keyboardType="number-pad"
-                    maxLength={4}
-                  />
-                  <View style={styles.unitToggle}>
-                    {(['days', 'weeks'] as DurationUnit[]).map((unit) => {
-                      const active = durationUnit === unit;
-                      return (
-                        <TouchableOpacity
-                          key={unit}
-                          style={[styles.unitBtn, active && styles.unitBtnActive]}
-                          onPress={() => setDurationUnit(unit)}
-                          activeOpacity={0.7}
-                        >
-                          <Text style={[styles.unitBtnText, active && styles.unitBtnTextActive]}>
-                            {t(`medications:form.durationUnits.${unit}`)}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
               </View>
             </View>
 
             {/* Instructions Input */}
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>{t('medications:form.instructionsLabel')}</Text>
+              <Text style={styles.label}>{t('form.instructionsLabel')}</Text>
               <TextInput
                 style={[styles.input, styles.textArea]}
-                placeholder={t('medications:form.instructionsPlaceholder')}
+                placeholder={t('form.instructionsPlaceholder')}
                 placeholderTextColor="#94A3B8"
                 value={instructions}
                 onChangeText={setInstructions}
@@ -681,7 +589,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
               onPress={onClose}
               style={styles.cancelButton}
             >
-              <Text style={styles.cancelButtonText}>{t('medications:form.cancel')}</Text>
+              <Text style={styles.cancelButtonText}>{t('form.cancel')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -691,12 +599,12 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
               style={[styles.saveButton, isSaving && styles.saveButtonDisabled]}
             >
               <Text style={styles.saveButtonText}>
-                {isSaving ? t('medications:form.saving') : t('medications:form.saveButton')}
+                {isSaving ? t('form.saving') : t('form.saveButton')}
               </Text>
             </TouchableOpacity>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 };
@@ -901,6 +809,149 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     width: 76,
   },
+  customFreqBox: {
+    marginTop: 10,
+    backgroundColor: '#F8F9FE',
+    borderWidth: 1,
+    borderColor: '#E9D8FD',
+    borderRadius: 14,
+    padding: 12,
+  },
+  startDateBox: {
+    marginTop: 10,
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 12,
+  },
+  checkboxBox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxBoxChecked: {
+    backgroundColor: '#7B61FF',
+    borderColor: '#7B61FF',
+  },
+  checkboxLabel: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  quickDateRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
+  quickDateChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  quickDateChipActive: {
+    backgroundColor: '#F3E8FF',
+    borderColor: '#7B61FF',
+  },
+  quickDateText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  quickDateTextActive: {
+    color: '#7B61FF',
+    fontWeight: '700',
+  },
+  customFreqLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
+    marginBottom: 8,
+  },
+  customIntervalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  customPrefixText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  customNumberInput: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1E293B',
+    textAlign: 'center',
+    width: 54,
+  },
+  customUnitRow: {
+    flexDirection: 'row',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  customUnitChip: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  customUnitChipSelected: {
+    backgroundColor: '#7B61FF',
+    borderColor: '#7B61FF',
+  },
+  customUnitText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  customUnitTextSelected: {
+    color: '#FFFFFF',
+  },
+  removeTimeButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addTimeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#C4B5FD',
+    backgroundColor: '#FAF5FF',
+  },
+  addTimeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#7B61FF',
+  },
   footer: {
     flexDirection: 'row',
     gap: 10,
@@ -938,202 +989,6 @@ const styles = StyleSheet.create({
   saveButtonText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  cycleCard: {
-    backgroundColor: '#FAF5FF',
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E9D8FD',
-    marginBottom: 14,
-    gap: 10,
-  },
-  cycleTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#5B21B6',
-  },
-  cycleSubGroup: {
-    gap: 6,
-  },
-  dateInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dateTextInput: {
-    flex: 1,
-  },
-  calendarToggleBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#DDD6FE',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  calendarToggleBtnActive: {
-    backgroundColor: '#7B61FF',
-    borderColor: '#7B61FF',
-  },
-  miniCalendar: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#E9D8FD',
-    marginTop: 4,
-  },
-  miniCalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  miniCalNavBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F3E8FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  miniCalNavBtnDisabled: {
-    backgroundColor: '#F1F5F9',
-  },
-  miniCalMonthTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1E293B',
-  },
-  miniCalWeekRow: {
-    flexDirection: 'row',
-    marginBottom: 4,
-  },
-  miniCalWeekText: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  miniCalGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  miniCalCell: {
-    width: '14.285%',
-    aspectRatio: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 10,
-  },
-  miniCalCellToday: {
-    borderWidth: 1,
-    borderColor: '#7B61FF',
-    backgroundColor: '#FAF5FF',
-  },
-  miniCalCellSelected: {
-    backgroundColor: '#7B61FF',
-  },
-  miniCalDayText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1E293B',
-  },
-  miniCalDayDisabled: {
-    color: '#CBD5E1',
-  },
-  miniCalDaySelected: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  quickDateRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 2,
-  },
-  quickDateChip: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#DDD6FE',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  quickDateChipText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#6D28D9',
-  },
-  quickDateClearChip: {
-    borderColor: '#CBD5E1',
-  },
-  quickDateClearText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  phaseRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  phaseChip: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-  phaseChipSelected: {
-    backgroundColor: '#7B61FF',
-    borderColor: '#7B61FF',
-  },
-  phaseChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  phaseChipTextSelected: {
-    color: '#FFFFFF',
-  },
-  durationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  durationInput: {
-    flex: 1,
-  },
-  unitToggle: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 3,
-  },
-  unitBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  unitBtnActive: {
-    backgroundColor: '#7B61FF',
-  },
-  unitBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  unitBtnTextActive: {
     color: '#FFFFFF',
   },
 });

@@ -22,31 +22,28 @@ import {
   Heart,
   CheckCircle,
   FileSpreadsheet,
-  CalendarCheck,
   BookOpen,
   Sparkles,
+  AlertTriangle,
 } from 'lucide-react-native';
+import { Modal } from 'react-native';
 import { biometricService } from '../security/biometricService';
+import { webKeyManager } from '../security/webKeyManager';
 import { symptomRepository } from '../storage/symptomRepository';
 import { medicationRepository } from '../storage/medicationRepository';
-import {
-  exportBackupJson,
-  pickAndParseBackupFile,
-  restoreBackupData,
-} from '../services/backupService';
-import { syncRoutineNotifications } from '../services/routineNotificationService';
-import { useSymptomStore } from '../store/useSymptomStore';
-import { getLocalDateString } from '../domain/health/dateUtils';
+import { webCryptoStorage } from '../storage/webCryptoStorage';
+import { shouldSuggestBackup } from '../storage/backupService';
+import { BackupRestoreModal } from '../components/settings/BackupRestoreModal';
 import { ExportPdfBottomSheet } from '../components/history/ExportPdfBottomSheet';
-import { MedicationManagerBottomSheet } from '../components/medications/MedicationManagerBottomSheet';
-import { MedicationModal } from '../components/medications/MedicationModal';
 import { CareGuideBottomSheet } from '../components/care-guide/CareGuideBottomSheet';
 import { BristolGuideBottomSheet } from '../components/daily-log/BristolGuideBottomSheet';
 import { TipJarBottomSheet } from '../components/support/TipJarBottomSheet';
+import { WebSecurityOnboardingModal } from '../components/security/WebSecurityOnboardingModal';
 import { useMedicationStore } from '../store/useMedicationStore';
+import { persistLanguage, SupportedLanguage } from '../locales/i18n';
 
 export const SettingsScreen: React.FC = () => {
-  const { t, i18n } = useTranslation(['settings', 'common', 'clinicalReport', 'medications', 'careGuide', 'bristolGuide', 'tipJar']);
+  const { t, i18n } = useTranslation(['settings', 'clinicalReport', 'careGuide', 'bristolGuide', 'tipJar']);
   const insets = useSafeAreaInsets();
   const [biometricsEnabled, setBiometricsEnabled] = useState(false);
   const [biometricsAvailable, setBiometricsAvailable] = useState(false);
@@ -54,26 +51,23 @@ export const SettingsScreen: React.FC = () => {
   const [isCareGuideOpen, setIsCareGuideOpen] = useState(false);
   const [isBristolGuideOpen, setIsBristolGuideOpen] = useState(false);
   const [isTipJarOpen, setIsTipJarOpen] = useState(false);
+  const [backupModalMode, setBackupModalMode] = useState<'export' | 'restore' | null>(null);
+  const [showBackupNudge, setShowBackupNudge] = useState(false);
+  const [isWipeConfirmOpen, setIsWipeConfirmOpen] = useState(false);
+  const [isWebPinSetupOpen, setIsWebPinSetupOpen] = useState(false);
 
-  const {
-    medications,
-    isModalOpen,
-    isManagerOpen,
-    editingMedication,
-    loadMedications,
-    saveMedication,
-    toggleActive,
-    deleteMedication,
-    openNewModal,
-    openEditModal,
-    closeModal,
-    openManager,
-    closeManager,
-  } = useMedicationStore();
+  const refreshBackupNudge = React.useCallback(async () => {
+    try {
+      const logs = await symptomRepository.getAllLogs();
+      setShowBackupNudge(shouldSuggestBackup(logs.length));
+    } catch {
+      setShowBackupNudge(false);
+    }
+  }, []);
 
   useEffect(() => {
-    loadMedications();
-  }, [loadMedications]);
+    refreshBackupNudge();
+  }, [refreshBackupNudge]);
 
   useEffect(() => {
     async function loadBiometricsState() {
@@ -85,11 +79,25 @@ export const SettingsScreen: React.FC = () => {
     loadBiometricsState();
   }, []);
 
-  const handleLanguageChange = (lang: 'pt-BR' | 'en-US' | 'es-ES') => {
-    i18n.changeLanguage(lang);
+  const handleLanguageChange = (lang: SupportedLanguage) => {
+    void i18n.changeLanguage(lang);
+    void persistLanguage(lang);
   };
 
   const handleToggleBiometrics = async (value: boolean) => {
+    if (Platform.OS === 'web') {
+      if (value && webKeyManager.getSecurityMode() !== 'protected') {
+        setIsWebPinSetupOpen(true);
+        return;
+      }
+      if (!value) {
+        webKeyManager.setupUnprotected();
+        setBiometricsEnabled(false);
+        return;
+      }
+      setBiometricsEnabled(true);
+      return;
+    }
     if (value) {
       const authenticated = await biometricService.authenticate(t('biometricsTitle'));
       if (authenticated) {
@@ -106,81 +114,43 @@ export const SettingsScreen: React.FC = () => {
     }
   };
 
-  const handleExportData = async () => {
-    try {
-      await exportBackupJson(t('settings:exportDataTitle'));
-    } catch {
-      Alert.alert(t('common:error'), t('settings:exportDataError'));
-    }
+  const handleExportData = () => {
+    setBackupModalMode('export');
   };
 
-  const handleImportData = async () => {
-    try {
-      const parsed = await pickAndParseBackupFile();
-      if (!parsed) return;
+  const handleRestoreData = () => {
+    setBackupModalMode('restore');
+  };
 
-      const executeRestore = async (mode: 'merge' | 'replace') => {
-        try {
-          await restoreBackupData(parsed, mode);
-          Alert.alert(t('common:success'), t('settings:importSuccess'));
-        } catch {
-          Alert.alert(t('common:error'), t('settings:importError'));
-        }
-      };
-
-      Alert.alert(
-        t('settings:importPreviewTitle'),
-        t('settings:importPreviewMessage', {
-          symptoms: parsed.dailySymptomLogs.length,
-          medications: parsed.medications.length,
-          medicationLogs: parsed.medicationLogs.length,
-        }),
-        [
-          { text: t('common:cancel'), style: 'cancel' },
-          {
-            text: t('settings:importMerge'),
-            onPress: () => {
-              executeRestore('merge');
-            },
-          },
-          {
-            text: t('settings:importReplace'),
-            style: 'destructive',
-            onPress: () => {
-              executeRestore('replace');
-            },
-          },
-        ]
-      );
-    } catch (error) {
-      const isInvalidFormat =
-        error instanceof Error && error.message === 'INVALID_BACKUP_FORMAT';
-      Alert.alert(
-        t('common:error'),
-        isInvalidFormat ? t('settings:importInvalidError') : t('settings:importError')
-      );
+  const executeWipeAllData = async () => {
+    await symptomRepository.clearAll();
+    await medicationRepository.clearAll();
+    if (Platform.OS === 'web') {
+      await webCryptoStorage.clearAllStores();
+      webKeyManager.clearSecurityMeta();
+    }
+    await useMedicationStore.getState().loadMedications();
+    setShowBackupNudge(false);
+    setIsWipeConfirmOpen(false);
+    if (Platform.OS !== 'web') {
+      Alert.alert(t('common:success', { defaultValue: 'Sucesso' }), t('wipeSuccess'));
     }
   };
 
   const handleWipeData = () => {
+    if (Platform.OS === 'web') {
+      setIsWipeConfirmOpen(true);
+      return;
+    }
     Alert.alert(
-      t('settings:wipeConfirmTitle'),
-      t('settings:wipeConfirmMessage'),
+      t('wipeConfirmTitle'),
+      t('wipeConfirmMessage'),
       [
-        { text: t('common:cancel'), style: 'cancel' },
+        { text: t('common:cancel', { defaultValue: 'Cancelar' }), style: 'cancel' },
         {
-          text: t('settings:wipeDataTitle'),
+          text: t('wipeDataTitle'),
           style: 'destructive',
-          onPress: async () => {
-            await symptomRepository.clearAll();
-            await medicationRepository.clearAll();
-            const today = getLocalDateString();
-            await useSymptomStore.getState().loadDateData(today);
-            await useMedicationStore.getState().loadMedications();
-            await useMedicationStore.getState().loadDailyItems(today);
-            await syncRoutineNotifications([]);
-            Alert.alert(t('common:success'), t('settings:wipeSuccess'));
-          },
+          onPress: executeWipeAllData,
         },
       ]
     );
@@ -296,31 +266,6 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* Section: Continuous Medications / Routine Reminders */}
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeader}>
-            <CalendarCheck size={20} color="#7B61FF" />
-            <Text style={styles.sectionTitle}>{t('medications:title')}</Text>
-          </View>
-          <Text style={styles.sectionDesc}>{t('medications:subtitle')}</Text>
-
-          <TouchableOpacity
-            style={[styles.actionRow, { borderBottomWidth: 0, paddingBottom: 0 }]}
-            onPress={openManager}
-            activeOpacity={0.7}
-          >
-            <View style={styles.actionInfo}>
-              <Text style={[styles.actionTitle, { color: '#7B61FF', fontWeight: '700' }]}>
-                {t('medications:manager.title')}
-              </Text>
-              <Text style={styles.actionDesc}>
-                {t('medications:manager.activeList', { count: medications.filter(m => m.active).length })}
-              </Text>
-            </View>
-            <CalendarCheck size={18} color="#7B61FF" />
-          </TouchableOpacity>
-        </View>
-
         {/* Section: Clinical Guides & Rights */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
@@ -371,6 +316,17 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.sectionTitle}>{t('settings:dataSection')}</Text>
           </View>
 
+          {showBackupNudge && (
+            <TouchableOpacity
+              style={styles.nudgeBanner}
+              onPress={handleExportData}
+              activeOpacity={0.8}
+            >
+              <AlertTriangle size={16} color="#92400E" />
+              <Text style={styles.nudgeBannerText}>{t('settings:backupNudgeText')}</Text>
+            </TouchableOpacity>
+          )}
+
           {/* Export Clinical PDF */}
           <TouchableOpacity
             style={styles.actionRow}
@@ -388,7 +344,7 @@ export const SettingsScreen: React.FC = () => {
             <FileSpreadsheet size={18} color="#7B61FF" />
           </TouchableOpacity>
 
-          {/* Export JSON */}
+          {/* Export Backup (JSON / Encrypted) */}
           <TouchableOpacity
             style={styles.actionRow}
             onPress={handleExportData}
@@ -401,19 +357,17 @@ export const SettingsScreen: React.FC = () => {
             <Download size={18} color="#8E63B8" />
           </TouchableOpacity>
 
-          {/* Import JSON */}
+          {/* Restore Backup */}
           <TouchableOpacity
             style={styles.actionRow}
-            onPress={handleImportData}
+            onPress={handleRestoreData}
             activeOpacity={0.7}
           >
             <View style={styles.actionInfo}>
-              <Text style={[styles.actionTitle, { color: '#7B61FF', fontWeight: '700' }]}>
-                {t('settings:importDataTitle')}
-              </Text>
-              <Text style={styles.actionDesc}>{t('settings:importDataDesc')}</Text>
+              <Text style={styles.actionTitle}>{t('settings:restoreDataTitle')}</Text>
+              <Text style={styles.actionDesc}>{t('settings:restoreDataDesc')}</Text>
             </View>
-            <Upload size={18} color="#7B61FF" />
+            <Upload size={18} color="#8E63B8" />
           </TouchableOpacity>
 
           {/* Wipe Data */}
@@ -469,6 +423,46 @@ export const SettingsScreen: React.FC = () => {
         onClose={() => setIsExportPdfOpen(false)}
       />
 
+      <BackupRestoreModal
+        visible={backupModalMode !== null}
+        initialMode={backupModalMode ?? 'export'}
+        onClose={() => setBackupModalMode(null)}
+        onDataChanged={() => {
+          useMedicationStore.getState().loadMedications();
+          refreshBackupNudge();
+        }}
+      />
+
+      <Modal
+        visible={isWipeConfirmOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsWipeConfirmOpen(false)}
+      >
+        <View style={styles.wipeModalBackdrop}>
+          <View style={styles.wipeModalCard}>
+            <Text style={styles.wipeModalTitle}>{t('wipeConfirmTitle')}</Text>
+            <Text style={styles.wipeModalDesc}>{t('wipeConfirmMessage')}</Text>
+            <View style={styles.wipeModalActions}>
+              <TouchableOpacity
+                style={styles.wipeModalCancel}
+                onPress={() => setIsWipeConfirmOpen(false)}
+              >
+                <Text style={styles.wipeModalCancelText}>
+                  {t('common:cancel', { defaultValue: 'Cancelar' })}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.wipeModalConfirm}
+                onPress={executeWipeAllData}
+              >
+                <Text style={styles.wipeModalConfirmText}>{t('wipeDataTitle')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       <TipJarBottomSheet
         visible={isTipJarOpen}
         onClose={() => setIsTipJarOpen(false)}
@@ -484,22 +478,14 @@ export const SettingsScreen: React.FC = () => {
         onClose={() => setIsBristolGuideOpen(false)}
       />
 
-      <MedicationModal
-        visible={isModalOpen}
-        medication={editingMedication}
-        onSave={saveMedication}
-        onClose={closeModal}
-      />
-
-      <MedicationManagerBottomSheet
-        visible={isManagerOpen}
-        medications={medications}
-        onAddNew={openNewModal}
-        onEdit={openEditModal}
-        onToggleActive={toggleActive}
-        onDelete={deleteMedication}
-        onClose={closeManager}
-      />
+      {Platform.OS === 'web' && isWebPinSetupOpen && (
+        <WebSecurityOnboardingModal
+          onComplete={() => {
+            setIsWebPinSetupOpen(false);
+            setBiometricsEnabled(webKeyManager.getSecurityMode() === 'protected');
+          }}
+        />
+      )}
     </View>
   );
 };
@@ -669,5 +655,76 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#702459',
     lineHeight: 18,
+  },
+  nudgeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  nudgeBannerText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#92400E',
+    lineHeight: 17,
+    fontWeight: '500',
+  },
+  wipeModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(17, 24, 39, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  wipeModalCard: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 22,
+  },
+  wipeModalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1E202B',
+    marginBottom: 8,
+  },
+  wipeModalDesc: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  wipeModalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+  },
+  wipeModalCancel: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+  },
+  wipeModalCancelText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  wipeModalConfirm: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: '#DC2626',
+  },
+  wipeModalConfirmText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

@@ -14,7 +14,10 @@
   "addPastLog": "Log bowel movement",
   "futureDateNotice": "You cannot log symptoms for future dates.",
   "futureDayDisabled": "Future date unavailable for logging",
+  "prevMonth": "Previous month",
+  "nextMonth": "Next month",
   "dayMovements": "Day's Bowel Movements ({{count}})",
+  "movementsCount_one": "{{count}} bowel movement",
   "movementsCount": "{{count}} bowel movements",
   "addNewMovementForDay": "+ New Bowel Movement for this Day",
   "legend": {
@@ -22,28 +25,19 @@
     "remission": "Stable / Comfortable",
     "mild": "Mild Discomfort",
     "flare": "Notable Discomfort",
-    "routineTaken": "Routine active / completed",
+    "routineCompleted": "Routine completed",
+    "routineOverdue": "Routine pending / overdue",
     "unlogged": "No records"
   },
   "trendChart": {
     "title": "Trend Chart (Movements/Day)",
     "subtitle": "Visualize daily frequency and fluctuations over time",
     "target": "Usual target (≤ 2/day)",
-    "empty": "Not enough records in this period"
-  },
-  "routineEvolution": {
-    "title": "Routine Progress",
-    "subtitle": "Objective comparison before and after your start date",
-    "startedOn": "Started: {{date}}",
-    "beforeLabel": "Before (up to 30d)",
-    "afterLabel": "Since start",
-    "avgMovements": "Avg/day",
-    "avgPain": "Avg pain",
-    "stableDays": "Stable days",
-    "noBeforeData": "No records before the start date to compare.",
-    "noAfterData": "No records logged since the start date yet.",
-    "recordedDays": "{{count}} logged day",
-    "recordedDays_other": "{{count}} logged days"
+    "empty": "Not enough records in this period",
+    "bloodVisible": "Visible blood",
+    "legendRemission": "≤ 2 (Stable)",
+    "legendAlert": "3 - 4 (Alert)",
+    "legendFlare": "5+ (Flare / Blood)"
   },
   "metrics": {
     "bristol": "Bristol",

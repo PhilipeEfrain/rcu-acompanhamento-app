@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleSheet, View, Text, TouchableOpacity } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronLeft, ChevronRight } from "lucide-react-native";
+import { Check, ChevronLeft, ChevronRight, X } from "lucide-react-native";
 import { DailySymptomEntry } from "../../domain/health/types";
 import { evaluateDailySummary } from "../../domain/health/evaluateCrisis";
 import {
@@ -13,7 +13,8 @@ interface FloCalendarProps {
   currentDate: Date;
   selectedDate: string; // YYYY-MM-DD
   logs: DailySymptomEntry[];
-  routineDates?: Set<string>;
+  routineCompletedDates?: Set<string>;
+  routineOverdueDates?: Set<string>;
   onSelectDate: (date: string) => void;
   onPrevMonth: () => void;
   onNextMonth: () => void;
@@ -23,7 +24,8 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
   currentDate,
   selectedDate,
   logs,
-  routineDates,
+  routineCompletedDates,
+  routineOverdueDates,
   onSelectDate,
   onPrevMonth,
   onNextMonth,
@@ -103,7 +105,7 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
           style={styles.navButton}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Mês anterior"
+          accessibilityLabel={t("history:prevMonth")}
         >
           <ChevronLeft size={20} color="#8E63B8" />
         </TouchableOpacity>
@@ -117,7 +119,7 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
           style={styles.navButton}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Próximo mês"
+          accessibilityLabel={t("history:nextMonth")}
         >
           <ChevronRight size={20} color="#8E63B8" />
         </TouchableOpacity>
@@ -148,20 +150,21 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
           const isToday = todayStr === dateString;
           const isFuture = isFutureDate(dateString);
           const daySummary = dateSummaries.get(dateString);
+          const hasRoutineOverdue = Boolean(routineOverdueDates?.has(dateString));
+          const hasRoutineCheck =
+            !hasRoutineOverdue && Boolean(routineCompletedDates?.has(dateString));
 
           let badgeColor: string | null = null;
           if (daySummary) {
             if (daySummary.severity === "severe_emergency")
               badgeColor = "#DC2626"; // Deep Red emergency
             else if (daySummary.severity === "moderate_to_severe_flare")
-              badgeColor = "#D85A7F"; // Soft rose flare
+              badgeColor = "#D85A7F"; // Coral/rose flare
             else if (daySummary.severity === "mild_activity")
-              badgeColor = "#ED8936"; // Soft amber mild
+              badgeColor = "#ED8936"; // Amber mild activity
             else if (daySummary.severity === "remission")
               badgeColor = "#48BB78"; // Soft mint green
           }
-          const hasRoutineCheck = !isFuture && Boolean(routineDates?.has(dateString));
-
           return (
             <TouchableOpacity
               key={`day-${dateString}`}
@@ -193,12 +196,26 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
                 {dayNum}
               </Text>
 
-              {(badgeColor || hasRoutineCheck) && (
+              {(badgeColor || hasRoutineCheck || hasRoutineOverdue) && (
                 <View style={styles.dotsRow}>
                   {badgeColor && (
                     <View
                       style={[styles.statusDot, { backgroundColor: badgeColor }]}
                     />
+                  )}
+                  {hasRoutineOverdue && (
+                    <View
+                      style={[
+                        styles.routineOverdueDot,
+                        isSelected && styles.routineCheckDotSelected,
+                      ]}
+                    >
+                      <X
+                        size={7}
+                        color={isSelected ? "#EF4444" : "#FFFFFF"}
+                        strokeWidth={3}
+                      />
+                    </View>
                   )}
                   {hasRoutineCheck && (
                     <View
@@ -210,7 +227,7 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
                       <Check
                         size={7}
                         color={isSelected ? "#7B61FF" : "#FFFFFF"}
-                        strokeWidth={3.2}
+                        strokeWidth={3}
                       />
                     </View>
                   )}
@@ -258,7 +275,7 @@ const styles = StyleSheet.create({
   },
   weekdaysRow: {
     flexDirection: "row",
-    justifyContent: "space-around",
+    justifyContent: "flex-start",
     marginBottom: 10,
     borderBottomWidth: 1,
     borderBottomColor: "#F0EFF5",
@@ -269,16 +286,16 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#8E94A0",
     textAlign: "center",
-    width: 38,
+    width: "14.2857%",
   },
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    justifyContent: "space-around",
+    justifyContent: "flex-start",
   },
   dayCell: {
-    width: 42,
-    height: 44,
+    width: "14.2857%",
+    height: 46,
     justifyContent: "center",
     alignItems: "center",
     borderRadius: 14,
@@ -327,8 +344,16 @@ const styles = StyleSheet.create({
   routineCheckDot: {
     width: 11,
     height: 11,
-    borderRadius: 6,
+    borderRadius: 5.5,
     backgroundColor: "#7B61FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  routineOverdueDot: {
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
+    backgroundColor: "#EF4444",
     alignItems: "center",
     justifyContent: "center",
   },

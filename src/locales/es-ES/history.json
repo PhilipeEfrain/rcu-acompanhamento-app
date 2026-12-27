@@ -14,7 +14,10 @@
   "addPastLog": "Registrar visita al baño",
   "futureDateNotice": "No es posible registrar síntomas en fechas futuras.",
   "futureDayDisabled": "Fecha futura no disponible para registro",
+  "prevMonth": "Mes anterior",
+  "nextMonth": "Mes siguiente",
   "dayMovements": "Evacuaciones del Día ({{count}})",
+  "movementsCount_one": "{{count}} evacuación",
   "movementsCount": "{{count}} evacuaciones",
   "addNewMovementForDay": "Nueva Evacuación en este Día",
   "legend": {
@@ -22,28 +25,19 @@
     "remission": "Estable / Sin molestias",
     "mild": "Molestia Leve",
     "flare": "Molestia Notable",
-    "routineTaken": "Rutina activa / completada",
+    "routineCompleted": "Rutina completada",
+    "routineOverdue": "Rutina pendiente / atrasada",
     "unlogged": "Sin registro"
   },
   "trendChart": {
     "title": "Gráfico de Tendencia (Evacuaciones/Día)",
     "subtitle": "Visualiza la frecuencia y variaciones en el período",
     "target": "Frecuencia habitual (≤ 2/día)",
-    "empty": "Sin registros suficientes en el período"
-  },
-  "routineEvolution": {
-    "title": "Evolución de la Rutina",
-    "subtitle": "Comparativa objetiva antes y después de la fecha de inicio",
-    "startedOn": "Inicio: {{date}}",
-    "beforeLabel": "Antes (hasta 30d)",
-    "afterLabel": "Desde el inicio",
-    "avgMovements": "Media/día",
-    "avgPain": "Dolor medio",
-    "stableDays": "Días estables",
-    "noBeforeData": "Sin registros anteriores a la fecha de inicio para comparar.",
-    "noAfterData": "Aún sin registros desde la fecha de inicio.",
-    "recordedDays": "{{count}} día registrado",
-    "recordedDays_other": "{{count}} días registrados"
+    "empty": "Sin registros suficientes en el período",
+    "bloodVisible": "Sangre visible",
+    "legendRemission": "≤ 2 (Estable)",
+    "legendAlert": "3 - 4 (Alerta)",
+    "legendFlare": "5+ (Brote / Sangre)"
   },
   "metrics": {
     "bristol": "Bristol",
