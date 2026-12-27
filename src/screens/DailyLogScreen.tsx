@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -65,6 +66,7 @@ export const DailyLogScreen: React.FC<DailyLogScreenProps> = ({ onNavigateToHist
     activeFeedback,
     showFeedbackModal,
     dayLogs,
+    latestGlobalLog,
     dailySummary,
     setTime,
     setOutputType,
@@ -114,6 +116,49 @@ export const DailyLogScreen: React.FC<DailyLogScreenProps> = ({ onNavigateToHist
   } = useMedicationStore();
 
   const [isBristolGuideOpen, setIsBristolGuideOpen] = useState(false);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const isNotesFocusedRef = useRef(false);
+  const scrollToNotesTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scrollToNotes = useCallback((delay = 120) => {
+    if (scrollToNotesTimeoutRef.current) {
+      clearTimeout(scrollToNotesTimeoutRef.current);
+    }
+    scrollToNotesTimeoutRef.current = setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    }, delay);
+  }, []);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const keyboardShowSub = Keyboard.addListener(showEvent, () => {
+      if (isNotesFocusedRef.current) {
+        scrollToNotes(50);
+      }
+    });
+
+    return () => {
+      keyboardShowSub.remove();
+      if (scrollToNotesTimeoutRef.current) {
+        clearTimeout(scrollToNotesTimeoutRef.current);
+      }
+    };
+  }, [scrollToNotes]);
+
+  const handleNotesFocus = useCallback(() => {
+    isNotesFocusedRef.current = true;
+    scrollToNotes(150);
+  }, [scrollToNotes]);
+
+  const handleNotesBlur = useCallback(() => {
+    isNotesFocusedRef.current = false;
+  }, []);
+
+  const handleNotesContentSizeChange = useCallback(() => {
+    if (isNotesFocusedRef.current) {
+      scrollToNotes(50);
+    }
+  }, [scrollToNotes]);
 
   useEffect(() => {
     loadDateData(selectedDate);
@@ -131,15 +176,17 @@ export const DailyLogScreen: React.FC<DailyLogScreenProps> = ({ onNavigateToHist
   };
 
   const isEditing = Boolean(editingEntryId);
-  const lastLog = dayLogs.length > 0 ? dayLogs[dayLogs.length - 1] : null;
+  const lastLog = dayLogs.length > 0 ? dayLogs[dayLogs.length - 1] : latestGlobalLog;
 
   return (
     <View style={styles.container}>
       <KeyboardAvoidingView
         style={styles.keyboardContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
+        keyboardVerticalOffset={insets.top}
       >
         <ScrollView
+          ref={scrollViewRef}
           style={styles.scrollView}
           contentContainerStyle={[
             styles.scrollContent,
@@ -149,6 +196,8 @@ export const DailyLogScreen: React.FC<DailyLogScreenProps> = ({ onNavigateToHist
             },
           ]}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         >
           {/* Header */}
           <DailyHeader
@@ -270,7 +319,13 @@ export const DailyLogScreen: React.FC<DailyLogScreenProps> = ({ onNavigateToHist
                 onSelectUrgencyLevel={setUrgencyLevel}
               />
 
-              <NotesInput notes={notes} onChangeNotes={setNotes} />
+              <NotesInput
+                notes={notes}
+                onChangeNotes={setNotes}
+                onFocus={handleNotesFocus}
+                onBlur={handleNotesBlur}
+                onContentSizeChange={handleNotesContentSizeChange}
+              />
 
               <View style={styles.submitContainer}>
                 <TouchableOpacity

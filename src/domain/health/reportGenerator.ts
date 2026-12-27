@@ -746,6 +746,7 @@ export function buildReportHtml(stats: ReportStats, t: TFunction): string {
 export async function generateAndShareClinicalReport(
   days: number,
   t: TFunction,
+  _options?: { includeRoutineEvolution?: boolean },
 ): Promise<void> {
   const stats = await calculateReportStats(days);
   const html = buildReportHtml(stats, t);

@@ -37,9 +37,11 @@ export const medications = sqliteTable('medications', {
   frequency: text('frequency').notNull(), // daily, twice_daily, three_times_daily, weekly, biweekly, every_eight_weeks
   time: text('time'), // Legacy single time e.g. "08:00"
   times: text('times'), // JSON array of times e.g. '["08:00", "14:00", "20:00"]'
-  startDate: text('start_date'), // Anchor date YYYY-MM-DD
   instructions: text('instructions'),
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  startDate: text('start_date'), // Format YYYY-MM-DD
+  phaseType: text('phase_type'), // 'initial' | 'continuous'
+  durationDays: integer('duration_days'), // Planned duration in days (null = ongoing)
   createdAt: integer('created_at').notNull(),
 });
 

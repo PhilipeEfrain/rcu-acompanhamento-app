@@ -40,6 +40,7 @@ interface SymptomState {
   activeFeedback: CrisisEvaluation | null;
   showFeedbackModal: boolean;
   dayLogs: DailySymptomEntry[];
+  latestGlobalLog: DailySymptomEntry | null;
   dailySummary: DailyAggregatedSummary | null;
 
   // Extended clinical biomarkers (Issue #9, #16 & #18)
@@ -86,6 +87,7 @@ interface SymptomState {
   closeFeedbackModal: () => void;
   submitDailyLog: () => Promise<CrisisEvaluation>;
   submitClonedEntry: (lastEntry: DailySymptomEntry) => Promise<CrisisEvaluation>;
+  submitQuickRepeatLatest: () => Promise<CrisisEvaluation | null>;
 }
 
 const initialTimeString = getCurrentTimeString();
@@ -106,6 +108,7 @@ export const useSymptomStore = create<SymptomState>((set, get) => ({
   activeFeedback: null,
   showFeedbackModal: false,
   dayLogs: [],
+  latestGlobalLog: null,
   dailySummary: null,
 
   // Extended biomarkers defaults
@@ -266,10 +269,14 @@ export const useSymptomStore = create<SymptomState>((set, get) => ({
 
   loadDateData: async (date: string) => {
     try {
-      const logs = await symptomRepository.getLogsForDate(date);
+      const [logs, latestGlobalLog] = await Promise.all([
+        symptomRepository.getLogsForDate(date),
+        symptomRepository.getLatestLog(),
+      ]);
       const summary = evaluateDailySummary(date, logs);
       set({
         dayLogs: logs,
+        latestGlobalLog,
         dailySummary: summary,
       });
     } catch {
@@ -452,5 +459,24 @@ export const useSymptomStore = create<SymptomState>((set, get) => ({
       set({ isSaving: false });
       throw error;
     }
+  },
+
+  submitQuickRepeatLatest: async () => {
+    const today = getTodayDateString();
+    const currentTime = getCurrentTimeString();
+    const latest = await symptomRepository.getLatestLog();
+
+    if (!latest) {
+      get().startNewEntry(today);
+      return null;
+    }
+
+    set({
+      selectedDate: today,
+      time: currentTime,
+      period: inferTimePeriod(currentTime),
+    });
+
+    return await get().submitClonedEntry(latest);
   },
 }));

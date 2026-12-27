@@ -5,7 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, X } from 'lucide-react-native';
-import './src/locales/i18n';
+import i18n from './src/locales/i18n';
 
 import { DailyLogScreen } from './src/screens/DailyLogScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
@@ -17,6 +17,15 @@ import { WebSecurityOnboardingModal } from './src/components/security/WebSecurit
 import { biometricService } from './src/security/biometricService';
 import { webKeyManager } from './src/security/webKeyManager';
 import { webCryptoStorage } from './src/storage/webCryptoStorage';
+import { useSymptomStore } from './src/store/useSymptomStore';
+import { getLocalDateString } from './src/domain/health/dateUtils';
+import {
+  QUICK_ACTION_IDS,
+  QuickActionId,
+  getInitialQuickAction,
+  registerQuickActions,
+  subscribeQuickActions,
+} from './src/services/quickActionsService';
 
 const WEB_INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000;
 const WEB_HIDDEN_LOCK_GRACE_MS = 60 * 1000;
@@ -34,6 +43,8 @@ function MainApp() {
   const [needsWebOnboarding, setNeedsWebOnboarding] = useState<boolean>(() =>
     isWeb ? webKeyManager.getSecurityMode() === 'uninitialized' : false
   );
+  const [isAuthChecked, setIsAuthChecked] = useState<boolean>(isWeb);
+  const [pendingQuickAction, setPendingQuickAction] = useState<QuickActionId | null>(null);
   const [showEphemeralBanner, setShowEphemeralBanner] = useState(false);
 
   // Check lock on startup (Native) & ephemeral storage warning (Web)
@@ -42,15 +53,68 @@ function MainApp() {
       if (isWeb) {
         const ephemeral = await webCryptoStorage.isLikelyEphemeralStorage();
         setShowEphemeralBanner(ephemeral);
+        setIsAuthChecked(true);
         return;
       }
-      const isEnabled = await biometricService.isBiometricsEnabled();
-      if (isEnabled) {
-        setIsLocked(true);
+      try {
+        const isEnabled = await biometricService.isBiometricsEnabled();
+        if (isEnabled) {
+          setIsLocked(true);
+        }
+      } finally {
+        setIsAuthChecked(true);
       }
     }
     initSecurity();
   }, [isWeb]);
+
+  // Register App Shortcuts & listen to cold/warm quick actions (App Shortcuts + Android Quick Tile)
+  useEffect(() => {
+    if (isWeb) return;
+    let isMounted = true;
+    registerQuickActions();
+
+    getInitialQuickAction().then((initialAction) => {
+      if (isMounted && initialAction) {
+        setPendingQuickAction(initialAction);
+      }
+    });
+
+    const unsubscribeActions = subscribeQuickActions((actionId) => {
+      setPendingQuickAction(actionId);
+    });
+
+    const handleLanguageChanged = () => {
+      registerQuickActions();
+    };
+    i18n.on('languageChanged', handleLanguageChanged);
+
+    return () => {
+      isMounted = false;
+      unsubscribeActions();
+      i18n.off('languageChanged', handleLanguageChanged);
+    };
+  }, [isWeb]);
+
+  // Execute queued quick action ONLY after biometric check passes and app is unlocked
+  useEffect(() => {
+    if (!isAuthChecked || isLocked || !pendingQuickAction) {
+      return;
+    }
+
+    const actionToRun = pendingQuickAction;
+    setPendingQuickAction(null);
+    setActiveTab('today');
+
+    const { startNewEntry, submitQuickRepeatLatest } = useSymptomStore.getState();
+    if (actionToRun === QUICK_ACTION_IDS.NEW_ENTRY) {
+      startNewEntry(getLocalDateString());
+    } else if (actionToRun === QUICK_ACTION_IDS.REPEAT_LAST) {
+      submitQuickRepeatLatest().catch(() => {
+        startNewEntry(getLocalDateString());
+      });
+    }
+  }, [isAuthChecked, isLocked, pendingQuickAction]);
 
   // Monitor AppState on Native for Privacy Shield & Biometric Lock
   useEffect(() => {

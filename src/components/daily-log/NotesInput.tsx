@@ -6,9 +6,18 @@ import { FileText } from 'lucide-react-native';
 interface NotesInputProps {
   notes: string;
   onChangeNotes: (text: string) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  onContentSizeChange?: () => void;
 }
 
-export const NotesInput: React.FC<NotesInputProps> = ({ notes, onChangeNotes }) => {
+export const NotesInput: React.FC<NotesInputProps> = ({
+  notes,
+  onChangeNotes,
+  onFocus,
+  onBlur,
+  onContentSizeChange,
+}) => {
   const { t } = useTranslation('dailyLog');
 
   return (
@@ -21,6 +30,9 @@ export const NotesInput: React.FC<NotesInputProps> = ({ notes, onChangeNotes }) 
       <TextInput
         value={notes}
         onChangeText={onChangeNotes}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onContentSizeChange={onContentSizeChange}
         placeholder={t('notes.placeholder')}
         placeholderTextColor="#94A3B8"
         multiline

@@ -9,6 +9,8 @@ export type MedicationFrequency =
   | 'custom'
   | `custom:${string}`;
 
+export type MedicationPhaseType = 'initial' | 'continuous';
+
 export interface Medication {
   id: string;
   name: string;
@@ -16,9 +18,11 @@ export interface Medication {
   frequency: MedicationFrequency;
   times: string[]; // List of times, e.g. ['08:00', '14:00', '20:00']
   time?: string; // Legacy fallback
-  startDate?: string; // Anchor date YYYY-MM-DD for interval scheduling
   instructions?: string;
   active: boolean;
+  startDate?: string; // YYYY-MM-DD (supports retroactive start dates)
+  phaseType?: MedicationPhaseType;
+  durationDays?: number | null;
   createdAt: number;
 }
 
