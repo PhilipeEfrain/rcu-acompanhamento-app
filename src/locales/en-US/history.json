@@ -33,7 +33,11 @@
     "title": "Trend Chart (Movements/Day)",
     "subtitle": "Visualize daily frequency and fluctuations over time",
     "target": "Usual target (≤ 2/day)",
-    "empty": "Not enough records in this period"
+    "empty": "Not enough records in this period",
+    "bloodVisible": "Visible blood",
+    "legendRemission": "≤ 2 (Stable)",
+    "legendAlert": "3 - 4 (Alert)",
+    "legendFlare": "5+ (Flare / Blood)"
   },
   "metrics": {
     "bristol": "Bristol",

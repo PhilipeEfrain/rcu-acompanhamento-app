@@ -95,6 +95,7 @@ export const WebSecurityOnboardingModal: React.FC<WebSecurityOnboardingModalProp
 
               <Text style={styles.label}>{t('webPinLabel')}</Text>
               <TextInput
+                nativeID="web-pin-input"
                 style={styles.input}
                 value={pin}
                 onChangeText={setPin}
@@ -107,6 +108,7 @@ export const WebSecurityOnboardingModal: React.FC<WebSecurityOnboardingModalProp
 
               <Text style={styles.label}>{t('webPinConfirmLabel')}</Text>
               <TextInput
+                nativeID="web-pin-confirm-input"
                 style={styles.input}
                 value={confirmPin}
                 onChangeText={setConfirmPin}

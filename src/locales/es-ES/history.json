@@ -33,7 +33,11 @@
     "title": "Gráfico de Tendencia (Evacuaciones/Día)",
     "subtitle": "Visualiza la frecuencia y variaciones en el período",
     "target": "Frecuencia habitual (≤ 2/día)",
-    "empty": "Sin registros suficientes en el período"
+    "empty": "Sin registros suficientes en el período",
+    "bloodVisible": "Sangre visible",
+    "legendRemission": "≤ 2 (Estable)",
+    "legendAlert": "3 - 4 (Alerta)",
+    "legendFlare": "5+ (Brote / Sangre)"
   },
   "metrics": {
     "bristol": "Bristol",

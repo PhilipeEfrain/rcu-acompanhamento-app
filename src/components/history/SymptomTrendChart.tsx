@@ -141,7 +141,9 @@ export const SymptomTrendChart: React.FC<SymptomTrendChartProps> = ({
               : t('common:movements', { defaultValue: 'evacuações' })}
           </Text>
           {activeDay.hasBlood && (
-            <Text style={styles.tooltipBlood}>• Sangue visível</Text>
+            <Text style={styles.tooltipBlood}>
+              • {t('history:trendChart.bloodVisible')}
+            </Text>
           )}
           {routineCompletedDates?.has(activeDay.date) &&
             !routineOverdueDates?.has(activeDay.date) && (
@@ -240,21 +242,27 @@ export const SymptomTrendChart: React.FC<SymptomTrendChartProps> = ({
       <View style={styles.legendRow}>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
-          <Text style={styles.legendLabel}>≤ 2 (Remissão)</Text>
+          <Text style={styles.legendLabel}>{t('history:trendChart.legendRemission')}</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
-          <Text style={styles.legendLabel}>3 - 4 (Alerta)</Text>
+          <Text style={styles.legendLabel}>{t('history:trendChart.legendAlert')}</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
-          <Text style={styles.legendLabel}>5+ (Crise / Sangue)</Text>
+          <Text style={styles.legendLabel}>{t('history:trendChart.legendFlare')}</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={styles.routineDoneDot}>
             <Check size={6} color="#FFFFFF" strokeWidth={3} />
           </View>
           <Text style={styles.legendLabel}>{t('history:legend.routineCompleted')}</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={styles.routineOverdueDot}>
+            <X size={6} color="#FFFFFF" strokeWidth={3} />
+          </View>
+          <Text style={styles.legendLabel}>{t('history:legend.routineOverdue')}</Text>
         </View>
       </View>
     </View>
@@ -318,6 +326,7 @@ const styles = StyleSheet.create({
   },
   tooltipBanner: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
     backgroundColor: '#F8F9FE',
