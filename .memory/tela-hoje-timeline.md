@@ -10,11 +10,12 @@ Descrição: Visualização padrão da aba Hoje (!isFormOpen): cabeçalho dinâm
   - CTA principal abre novo registro (`startNewEntry(selectedDate)`), fazendo clamp automático se a data for futura.
 - **Checklist da Rotina na Tela Hoje (`DailyMedicationTracker`):**
   - Exibe progresso (`takenCount / totalCount`), permite marcar/desmarcar conclusão com *Optimistic UI* (`toggleTaken`), abrir o gerenciador (`onOpenManager`) e adicionar novo lembrete (`onAddNew`).
+  - **Lembrete de Segurança por Atraso:** Quando houver cuidados agendados em dias anteriores sem marcação (`overdue`), exibir um banner discreto no topo da aba Hoje alertando o usuário com atalho para revisar no Histórico.
   - **Regra Google Play Conta PF:** `DailyMedicationTracker` na Tela Hoje **NUNCA** deve exibir botão/banner para o Guia de Cuidados/SUS (prop `onOpenCareGuide` removida na v1.0.5) e deve usar ícone neutro `CalendarCheck` (nunca `Pill`).
 - **Apoio Emocional (`EmotionalSupportCard`):** Card acolhedor focado em descanso, pausas e diálogo na consulta (sem termos "estresse", "psicoterapia" ou "gastroenterologista").
 
 ## Divergências Conhecidas (Self-Healing Pendente)
-- `DailyLogScreen.tsx` ainda mantém estado `isCareGuideOpen` e renderiza `<CareGuideBottomSheet>` sem nenhum botão/gatilho de abertura (código morto pós-v1.0.5).
+- Nenhuma pendência estrutural registrada.
 
 ## Mapa de Arquivos
 - `src/screens/DailyLogScreen.tsx` -> Orquestração do modo timeline (`!isFormOpen`) e integração das stores.

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Activity } from 'lucide-react-native';
 
@@ -31,6 +31,40 @@ export const PainScaleSlider: React.FC<PainScaleSliderProps> = ({
   };
 
   const activeColor = getPainColor(painLevel);
+  const isWeb = Platform.OS === 'web';
+
+  const renderPainPills = () =>
+    PAIN_LEVELS.map((level) => {
+      const isSelected = painLevel === level;
+      const levelColor = getPainColor(level);
+
+      return (
+        <TouchableOpacity
+          key={level}
+          activeOpacity={0.7}
+          onPress={() => onSelectPainLevel(level)}
+          style={[
+            styles.pill,
+            {
+              backgroundColor: isSelected ? levelColor : '#FFFFFF',
+              borderColor: isSelected ? levelColor : '#E2E8F0',
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.pillText,
+              {
+                color: isSelected ? '#FFFFFF' : '#475569',
+                fontWeight: isSelected ? '700' : '600',
+              },
+            ]}
+          >
+            {level}
+          </Text>
+        </TouchableOpacity>
+      );
+    });
 
   return (
     <View style={styles.container}>
@@ -50,40 +84,11 @@ export const PainScaleSlider: React.FC<PainScaleSliderProps> = ({
 
       <ScrollView
         horizontal
-        showsHorizontalScrollIndicator={false}
+        showsHorizontalScrollIndicator={isWeb}
+        style={styles.horizontalScroll}
         contentContainerStyle={styles.pillsContainer}
       >
-        {PAIN_LEVELS.map((level) => {
-          const isSelected = painLevel === level;
-          const levelColor = getPainColor(level);
-
-          return (
-            <TouchableOpacity
-              key={level}
-              activeOpacity={0.7}
-              onPress={() => onSelectPainLevel(level)}
-              style={[
-                styles.pill,
-                {
-                  backgroundColor: isSelected ? levelColor : '#FFFFFF',
-                  borderColor: isSelected ? levelColor : '#E2E8F0',
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.pillText,
-                  {
-                    color: isSelected ? '#FFFFFF' : '#475569',
-                    fontWeight: isSelected ? '700' : '600',
-                  },
-                ]}
-              >
-                {level}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+        {renderPainPills()}
       </ScrollView>
     </View>
   );
@@ -124,8 +129,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginBottom: 12,
   },
+  horizontalScroll: {
+    width: '100%',
+  },
   pillsContainer: {
     paddingHorizontal: 20,
+    paddingBottom: 6,
     gap: 8,
   },
   pill: {

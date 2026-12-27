@@ -3,9 +3,10 @@ Descrição: Aba Histórico com 4 cards de resumo mensal, calendário Flo, gráf
 
 ## Regras de Negócio e Contratos
 - **Cards de Resumo Mensal (`HistoryScreen`):** Exibe 4 métricas do mês corrente: dias estáveis (`remissionDays`), dias leves (`mildDays`), dias intensos (`flareDays` — **deve somar `moderate_to_severe_flare` + `severe_emergency`**) e `totalLoggedMovements`.
-- **Calendário Visual (`FloCalendar`):** Navegação mês a mês (`handlePrevMonth`/`handleNextMonth`), cores por severidade consolidada do dia (`evaluateDailySummary`), bloqueio de seleção futura (`isFutureDate`) e sincronização com `DayDetailCard`.
+- **Calendário Visual (`FloCalendar`):** Navegação mês a mês (`handlePrevMonth`/`handleNextMonth`), cores por severidade consolidada do dia (`evaluateDailySummary`), segunda bolinha indicando status da rotina: **roxa com check (`✓`)** quando concluído (`taken`) e **vermelha/âmbar com `X`** quando havia cuidado agendado em dia passado sem conclusão (`overdue`), bloqueio de seleção futura (`isFutureDate`) e sincronização com `DayDetailCard`.
 - **Gráfico de Tendência (`SymptomTrendChart`):** Exibe janela fixa dos últimos **15 dias** com tooltip interativo; tocar em uma barra seleciona a data correspondente.
-- **Detalhes do Dia (`DayDetailCard`):** Lista os episódios de `selectedDate`; permite adicionar novo registro para aquela data (`startNewEntry(date)` + `onNavigateToToday`), editar (`startEditEntry` + `onNavigateToToday`) ou excluir (`deleteEntry` + reload do mês).
+- **Detalhes do Dia (`DayDetailCard`):** Lista os episódios de `selectedDate` e os **Cuidados & Rotina do Dia** (permitindo marcar/desmarcar retroativamente dias anteriores direto no Histórico); permite adicionar novo registro para aquela data (`startNewEntry(date)` + `onNavigateToToday`), editar (`startEditEntry` + `onNavigateToToday`) ou excluir (`deleteEntry` + reload do mês).
+- **Lembretes da Rotina:** Card com ícone `CalendarCheck` mostrando contagem de lembretes ativos e abrindo `MedicationManagerBottomSheet` + `MedicationModal` (movido de Ajustes para Histórico).
 - **Relatório PDF (`ExportPdfBottomSheet` + `reportGenerator.ts`):**
   - Períodos selecionáveis: `15`, `30` (padrão) ou `90` dias, exibindo prévia das estatísticas (`calculateReportStats`) antes de gerar.
   - HTML força `color-scheme: light` para legibilidade na impressão em qualquer tema do SO.
@@ -14,9 +15,7 @@ Descrição: Aba Histórico com 4 cards de resumo mensal, calendário Flo, gráf
   - **i18n & Timezone:** Todos os rótulos do PDF devem respeitar o idioma ativo (`t(...)`) sem termos restritos (sem "Ansiedade") e iterar datas em fuso local.
 
 ## Divergências Conhecidas (Self-Healing Pendente)
-- `symptomRepository.getMonthStats` (linhas 278–283) não soma dias `severe_emergency` em `flareDays`, fazendo dias críticos sumirem do resumo mensal.
-- `reportGenerator.ts` possui strings hardcoded em pt-BR (`"Sem dor"`, `"Dor intensa"`, `"Calmo"`, `"Alto / Ansiedade"`, `"Sem alterações"`, `"💨 Tenesmo"`, `"🩸 Sangue/Muco"`).
-- `reportGenerator.ts` (linhas 224–228) usa `new Date(stats.startDate)` + `toISOString().split('T')[0]`, podendo deslocar datas no gráfico em fusos negativos (UTC vs local).
+- Nenhuma pendência estrutural registrada (UTC no gráfico e strings hardcoded do PDF corrigidos; `severe_emergency` já somado em `getMonthStats`).
 
 ## Mapa de Arquivos
 - `src/screens/HistoryScreen.tsx` -> Tela principal do histórico, pull-to-refresh, cards mensais e integração dos gráficos.

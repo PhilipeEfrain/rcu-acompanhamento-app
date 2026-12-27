@@ -174,7 +174,9 @@ function MainApp() {
       <View style={styles.content}>
         {canRenderAppContent && (
           <>
-            {activeTab === 'today' && <DailyLogScreen />}
+            {activeTab === 'today' && (
+              <DailyLogScreen onNavigateToHistory={() => setActiveTab('history')} />
+            )}
             {activeTab === 'history' && (
               <HistoryScreen onNavigateToToday={() => setActiveTab('today')} />
             )}

@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleSheet, View, Text, TouchableOpacity } from "react-native";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { Check, ChevronLeft, ChevronRight, X } from "lucide-react-native";
 import { DailySymptomEntry } from "../../domain/health/types";
 import { evaluateDailySummary } from "../../domain/health/evaluateCrisis";
 import {
@@ -13,6 +13,8 @@ interface FloCalendarProps {
   currentDate: Date;
   selectedDate: string; // YYYY-MM-DD
   logs: DailySymptomEntry[];
+  routineCompletedDates?: Set<string>;
+  routineOverdueDates?: Set<string>;
   onSelectDate: (date: string) => void;
   onPrevMonth: () => void;
   onNextMonth: () => void;
@@ -22,6 +24,8 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
   currentDate,
   selectedDate,
   logs,
+  routineCompletedDates,
+  routineOverdueDates,
   onSelectDate,
   onPrevMonth,
   onNextMonth,
@@ -146,6 +150,9 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
           const isToday = todayStr === dateString;
           const isFuture = isFutureDate(dateString);
           const daySummary = dateSummaries.get(dateString);
+          const hasRoutineOverdue = Boolean(routineOverdueDates?.has(dateString));
+          const hasRoutineCheck =
+            !hasRoutineOverdue && Boolean(routineCompletedDates?.has(dateString));
 
           let badgeColor: string | null = null;
           if (daySummary) {
@@ -185,10 +192,42 @@ export const FloCalendar: React.FC<FloCalendarProps> = ({
                 {dayNum}
               </Text>
 
-              {badgeColor && (
-                <View
-                  style={[styles.statusDot, { backgroundColor: badgeColor }]}
-                />
+              {(badgeColor || hasRoutineCheck || hasRoutineOverdue) && (
+                <View style={styles.dotsRow}>
+                  {badgeColor && (
+                    <View
+                      style={[styles.statusDot, { backgroundColor: badgeColor }]}
+                    />
+                  )}
+                  {hasRoutineOverdue && (
+                    <View
+                      style={[
+                        styles.routineOverdueDot,
+                        isSelected && styles.routineCheckDotSelected,
+                      ]}
+                    >
+                      <X
+                        size={7}
+                        color={isSelected ? "#EF4444" : "#FFFFFF"}
+                        strokeWidth={3}
+                      />
+                    </View>
+                  )}
+                  {hasRoutineCheck && (
+                    <View
+                      style={[
+                        styles.routineCheckDot,
+                        isSelected && styles.routineCheckDotSelected,
+                      ]}
+                    >
+                      <Check
+                        size={7}
+                        color={isSelected ? "#7B61FF" : "#FFFFFF"}
+                        strokeWidth={3}
+                      />
+                    </View>
+                  )}
+                </View>
               )}
             </TouchableOpacity>
           );
@@ -286,10 +325,35 @@ const styles = StyleSheet.create({
     color: "#94A3B8",
     fontWeight: "400",
   },
+  dotsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+    marginTop: 2,
+  },
   statusDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    marginTop: 2,
+  },
+  routineCheckDot: {
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
+    backgroundColor: "#7B61FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  routineOverdueDot: {
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
+    backgroundColor: "#EF4444",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  routineCheckDotSelected: {
+    backgroundColor: "#FFFFFF",
   },
 });

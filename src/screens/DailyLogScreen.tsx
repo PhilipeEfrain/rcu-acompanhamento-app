@@ -31,14 +31,16 @@ import { EmotionalSupportCard } from '../components/feedback/EmotionalSupportCar
 import { DailyMedicationTracker } from '../components/medications/DailyMedicationTracker';
 import { MedicationModal } from '../components/medications/MedicationModal';
 import { MedicationManagerBottomSheet } from '../components/medications/MedicationManagerBottomSheet';
-import { CareGuideBottomSheet } from '../components/care-guide/CareGuideBottomSheet';
 import { useMedicationStore } from '../store/useMedicationStore';
-import { HeartPulse, CheckCircle2, X } from 'lucide-react-native';
+import { AlertTriangle, HeartPulse, CheckCircle2, X } from 'lucide-react-native';
 
-export const DailyLogScreen: React.FC = () => {
-  const { t } = useTranslation(['dailyLog', 'common']);
+interface DailyLogScreenProps {
+  onNavigateToHistory?: () => void;
+}
+
+export const DailyLogScreen: React.FC<DailyLogScreenProps> = ({ onNavigateToHistory }) => {
+  const { t } = useTranslation(['dailyLog', 'common', 'medications']);
   const insets = useSafeAreaInsets();
-  const [isCareGuideOpen, setIsCareGuideOpen] = useState(false);
   const [isRepeatModalOpen, setIsRepeatModalOpen] = useState(false);
 
   const {
@@ -93,6 +95,8 @@ export const DailyLogScreen: React.FC = () => {
   const {
     medications,
     dailyItems,
+    overdueCount,
+    latestOverdueDate,
     isModalOpen,
     isManagerOpen,
     editingMedication,
@@ -159,6 +163,32 @@ export const DailyLogScreen: React.FC = () => {
           {!isFormOpen ? (
             /* Timeline View (List of today's episodes & Care Support) */
             <View>
+              {overdueCount > 0 && (
+                <View style={styles.overdueBanner}>
+                  <View style={styles.overdueBannerHeader}>
+                    <AlertTriangle size={16} color="#B45309" />
+                    <Text style={styles.overdueBannerTitle}>
+                      {t('medications:overdue.bannerTitle', { count: overdueCount })}
+                    </Text>
+                  </View>
+                  <Text style={styles.overdueBannerDesc}>
+                    {t('medications:overdue.bannerDesc', {
+                      date: latestOverdueDate || selectedDate,
+                    })}
+                  </Text>
+                  {onNavigateToHistory && (
+                    <TouchableOpacity
+                      style={styles.overdueBannerBtn}
+                      onPress={onNavigateToHistory}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.overdueBannerBtnText}>
+                        {t('medications:overdue.reviewButton')}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
               <DailyTimeline
                 date={selectedDate}
                 logs={dayLogs}
@@ -316,15 +346,20 @@ export const DailyLogScreen: React.FC = () => {
           onClose={() => setIsBristolGuideOpen(false)}
         />
 
-        <CareGuideBottomSheet
-          visible={isCareGuideOpen}
-          onClose={() => setIsCareGuideOpen(false)}
-        />
-
         <CrisisFeedbackBottomSheet
           visible={showFeedbackModal}
           feedback={activeFeedback}
           onDismiss={closeFeedbackModal}
+        />
+
+        <MedicationManagerBottomSheet
+          visible={isManagerOpen && !isModalOpen}
+          medications={medications}
+          onAddNew={openNewModal}
+          onEdit={openEditModal}
+          onToggleActive={toggleActive}
+          onDelete={deleteMedication}
+          onClose={closeManager}
         />
 
         <MedicationModal
@@ -332,16 +367,6 @@ export const DailyLogScreen: React.FC = () => {
           medication={editingMedication}
           onSave={saveMedication}
           onClose={closeModal}
-        />
-
-        <MedicationManagerBottomSheet
-          visible={isManagerOpen}
-          medications={medications}
-          onAddNew={openNewModal}
-          onEdit={openEditModal}
-          onToggleActive={toggleActive}
-          onDelete={deleteMedication}
-          onClose={closeManager}
         />
       </KeyboardAvoidingView>
     </View>
@@ -414,5 +439,44 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#6B7280',
+  },
+  overdueBanner: {
+    marginHorizontal: 20,
+    marginBottom: 14,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 16,
+    padding: 14,
+    gap: 6,
+  },
+  overdueBannerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  overdueBannerTitle: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  overdueBannerDesc: {
+    fontSize: 12,
+    color: '#78350F',
+    lineHeight: 17,
+  },
+  overdueBannerBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    backgroundColor: '#D97706',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  overdueBannerBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

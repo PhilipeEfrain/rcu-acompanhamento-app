@@ -3,6 +3,7 @@ import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 import { symptomRepository } from "../../storage/symptomRepository";
 import { DailySymptomEntry, BristolType, BloodPresence } from "./types";
+import { getLocalDateString } from "./dateUtils";
 import { TFunction } from "i18next";
 
 function escapeHtml(str: string): string {
@@ -221,10 +222,12 @@ export function buildReportHtml(stats: ReportStats, t: TFunction): string {
   });
 
   const allDates: string[] = [];
-  const startD = new Date(stats.startDate);
-  const endD = new Date(stats.endDate);
+  const [sy, sm, sd] = stats.startDate.split("-").map(Number);
+  const [ey, em, ed] = stats.endDate.split("-").map(Number);
+  const startD = new Date(sy, sm - 1, sd);
+  const endD = new Date(ey, em - 1, ed);
   for (let d = new Date(startD); d <= endD; d.setDate(d.getDate() + 1)) {
-    allDates.push(d.toISOString().split("T")[0]);
+    allDates.push(getLocalDateString(d));
   }
 
   const maxDailyCount = Math.max(
@@ -284,12 +287,12 @@ export function buildReportHtml(stats: ReportStats, t: TFunction): string {
       let bristolDisplayHtml = "";
       if (log.outputType === "gas_bloody_false_alarm") {
         bristolDisplayHtml = `
-        <span class="badge" style="background-color: #FEF3C7 !important; color: #B45309 !important; margin-bottom: 4px;">💨 Tenesmo</span><br>
+        <span class="badge" style="background-color: #FEF3C7 !important; color: #B45309 !important; margin-bottom: 4px;">💨 ${t("clinicalReport:tenesmusShort", { defaultValue: "Tenesmo" })}</span><br>
         <span style="font-size: 10px !important; color: #0F172A !important; font-weight: 700 !important; display: block;">${t("dailyLog:outputType.gas_bloody_false_alarm", { defaultValue: "Gases com Sangue / Falso Alarme" })}</span>
       `;
       } else if (log.outputType === "blood_mucus_only") {
         bristolDisplayHtml = `
-        <span class="badge" style="background-color: #FEE2E2 !important; color: #991B1B !important; margin-bottom: 4px;">🩸 Sangue/Muco</span><br>
+        <span class="badge" style="background-color: #FEE2E2 !important; color: #991B1B !important; margin-bottom: 4px;">🩸 ${t("clinicalReport:bloodMucusShort", { defaultValue: "Sangue/Muco" })}</span><br>
         <span style="font-size: 10px !important; color: #0F172A !important; font-weight: 700 !important; display: block;">${t("dailyLog:outputType.blood_mucus_only", { defaultValue: "Apenas Sangue / Muco" })}</span>
       `;
       } else {
@@ -315,17 +318,17 @@ export function buildReportHtml(stats: ReportStats, t: TFunction): string {
       }
 
       // Pain description
-      let painText = "Sem dor";
-      if (log.painLevel >= 8) painText = "Dor intensa";
-      else if (log.painLevel >= 5) painText = "Dor moderada";
-      else if (log.painLevel >= 1) painText = "Dor leve";
+      let painText = t("dailyLog:pain.none");
+      if (log.painLevel >= 7) painText = t("dailyLog:pain.severe");
+      else if (log.painLevel >= 4) painText = t("dailyLog:pain.moderate");
+      else if (log.painLevel >= 1) painText = t("dailyLog:pain.mild");
 
       // Biomarkers list
       const extras: string[] = [];
       if (log.stressLevel !== undefined && log.stressLevel !== null) {
-        let stressRating = "Calmo";
-        if (log.stressLevel >= 7) stressRating = "Alto / Ansiedade";
-        else if (log.stressLevel >= 3) stressRating = "Moderado";
+        let stressRating = t("clinicalExtras:stress.calm");
+        if (log.stressLevel >= 7) stressRating = t("clinicalExtras:stress.high");
+        else if (log.stressLevel >= 3) stressRating = t("clinicalExtras:stress.moderate");
 
         extras.push(`
         <div style="margin-bottom: 3px;">

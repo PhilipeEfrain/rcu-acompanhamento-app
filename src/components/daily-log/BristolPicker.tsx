@@ -1,5 +1,12 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { BristolType } from '../../domain/health/types';
 import { BookOpen, CheckCircle2 } from 'lucide-react-native';
@@ -26,6 +33,7 @@ export const BristolPicker: React.FC<BristolPickerProps> = ({
   onOpenGuide,
 }) => {
   const { t } = useTranslation(['dailyLog', 'bristolGuide']);
+  const isWeb = Platform.OS === 'web';
 
   const getCardStatusColor = (type: BristolType, isSelected: boolean) => {
     if (!isSelected) return '#F8F9FE';
@@ -40,6 +48,53 @@ export const BristolPicker: React.FC<BristolPickerProps> = ({
     if (type === 'type_5' || type === 'type_2') return '#F59E0B';
     return '#FF6B81';
   };
+
+  const renderBristolCards = () =>
+    BRISTOL_TYPES.map((type, index) => {
+      const isSelected = selectedType === type;
+      const typeNumber = index + 1;
+      const isIdeal = type === 'type_4';
+
+      return (
+        <TouchableOpacity
+          key={type}
+          activeOpacity={0.7}
+          onPress={() => onSelectType(type)}
+          style={[
+            styles.card,
+            {
+              backgroundColor: getCardStatusColor(type, isSelected),
+              borderColor: getBorderColor(type, isSelected),
+              borderWidth: isSelected ? 2 : 1,
+            },
+          ]}
+        >
+          <View style={styles.cardHeader}>
+            <View style={[styles.numberBadge, isSelected && styles.numberBadgeActive]}>
+              <Text style={[styles.numberText, isSelected && styles.numberTextActive]}>
+                #{typeNumber}
+              </Text>
+            </View>
+            {isSelected && (
+              <CheckCircle2 size={18} color={getBorderColor(type, true)} />
+            )}
+          </View>
+
+          <Text style={styles.cardLabel} numberOfLines={2}>
+            {t(`bristol.${type}.label`)}
+          </Text>
+          <Text style={styles.cardDesc} numberOfLines={2}>
+            {t(`bristol.${type}.desc`)}
+          </Text>
+
+          {isIdeal && (
+            <View style={styles.idealTag}>
+              <Text style={styles.idealText}>★ Ideal</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      );
+    });
 
   return (
     <View style={styles.container}>
@@ -62,54 +117,11 @@ export const BristolPicker: React.FC<BristolPickerProps> = ({
 
       <ScrollView
         horizontal
-        showsHorizontalScrollIndicator={false}
+        showsHorizontalScrollIndicator={isWeb}
+        style={styles.horizontalScroll}
         contentContainerStyle={styles.scrollContent}
       >
-        {BRISTOL_TYPES.map((type, index) => {
-          const isSelected = selectedType === type;
-          const typeNumber = index + 1;
-          const isIdeal = type === 'type_4';
-
-          return (
-            <TouchableOpacity
-              key={type}
-              activeOpacity={0.7}
-              onPress={() => onSelectType(type)}
-              style={[
-                styles.card,
-                {
-                  backgroundColor: getCardStatusColor(type, isSelected),
-                  borderColor: getBorderColor(type, isSelected),
-                  borderWidth: isSelected ? 2 : 1,
-                },
-              ]}
-            >
-              <View style={styles.cardHeader}>
-                <View style={[styles.numberBadge, isSelected && styles.numberBadgeActive]}>
-                  <Text style={[styles.numberText, isSelected && styles.numberTextActive]}>
-                    #{typeNumber}
-                  </Text>
-                </View>
-                {isSelected && (
-                  <CheckCircle2 size={18} color={getBorderColor(type, true)} />
-                )}
-              </View>
-
-              <Text style={styles.cardLabel} numberOfLines={2}>
-                {t(`bristol.${type}.label`)}
-              </Text>
-              <Text style={styles.cardDesc} numberOfLines={2}>
-                {t(`bristol.${type}.desc`)}
-              </Text>
-
-              {isIdeal && (
-                <View style={styles.idealTag}>
-                  <Text style={styles.idealText}>★ Ideal</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          );
-        })}
+        {renderBristolCards()}
       </ScrollView>
     </View>
   );
@@ -152,8 +164,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#7B61FF',
   },
+  horizontalScroll: {
+    width: '100%',
+  },
   scrollContent: {
     paddingHorizontal: 20,
+    paddingBottom: 6,
     gap: 12,
   },
   card: {

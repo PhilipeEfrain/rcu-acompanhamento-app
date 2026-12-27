@@ -4,6 +4,7 @@ import { db } from './database';
 import { medications, medicationLogs, InsertMedicationRow, InsertMedicationLogRow } from './schema';
 import { webCryptoStorage } from './webCryptoStorage';
 import { Medication, MedicationFrequency, MedicationLog, DailyMedicationDoseItem } from '../domain/medications/types';
+import { isScheduledForDate } from '../domain/medications/scheduleUtils';
 
 const isWeb = Platform.OS === 'web';
 
@@ -20,7 +21,9 @@ export function getDefaultTimesForFrequency(
     case 'daily':
     case 'weekly':
     case 'biweekly':
+    case 'every_four_weeks':
     case 'every_eight_weeks':
+    case 'custom':
     default:
       return [baseTime];
   }
@@ -57,6 +60,7 @@ export const medicationRepository = {
         frequency: r.frequency as MedicationFrequency,
         times,
         time: times[0] || r.time || undefined,
+        startDate: r.startDate || undefined,
         instructions: r.instructions || undefined,
         active: Boolean(r.active),
         createdAt: r.createdAt,
@@ -87,6 +91,7 @@ export const medicationRepository = {
       frequency: med.frequency,
       times,
       time: times[0],
+      startDate: med.startDate || undefined,
       instructions: med.instructions ? med.instructions.trim() : undefined,
       active: med.active !== undefined ? med.active : true,
       createdAt: now,
@@ -104,6 +109,7 @@ export const medicationRepository = {
       frequency: saved.frequency,
       time: times[0] || null,
       times: JSON.stringify(times),
+      startDate: saved.startDate || null,
       instructions: saved.instructions || null,
       active: saved.active,
       createdAt: now,
@@ -117,6 +123,7 @@ export const medicationRepository = {
         frequency: row.frequency,
         time: row.time,
         times: row.times,
+        startDate: row.startDate,
         instructions: row.instructions,
         active: row.active,
       },
@@ -274,6 +281,13 @@ export const medicationRepository = {
       const times = med.times && med.times.length > 0
         ? med.times
         : getDefaultTimesForFrequency(med.frequency, med.time);
+
+      const hasLogForDate = times.some((_, doseIndex) =>
+        logMap.has(`${med.id}_${doseIndex}`)
+      );
+      if (!isScheduledForDate(med, date, hasLogForDate)) {
+        return;
+      }
 
       times.forEach((scheduledTime, doseIndex) => {
         const key = `${med.id}_${doseIndex}`;

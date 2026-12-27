@@ -60,7 +60,7 @@ export const symptomRepository = {
     const createdAt = entry.createdAt || now;
 
     if (isWeb) {
-      const saved: DailySymptomEntry = {
+      const saved: DailySymptomEntry & { id: string } = {
         ...entry,
         id,
         time,

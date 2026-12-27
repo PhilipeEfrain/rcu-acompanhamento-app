@@ -22,6 +22,8 @@
     "remission": "Estable / Sin molestias",
     "mild": "Molestia Leve",
     "flare": "Molestia Notable",
+    "routineCompleted": "Rutina completada",
+    "routineOverdue": "Rutina pendiente / atrasada",
     "unlogged": "Sin registro"
   },
   "trendChart": {

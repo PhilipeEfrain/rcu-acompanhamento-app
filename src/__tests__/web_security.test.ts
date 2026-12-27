@@ -147,7 +147,9 @@ async function runTests() {
   });
 
   const rawEnvelope = await kvBackend.get('daily_symptom_logs', 'log_1');
-  assert.ok(rawEnvelope);
+  if (!rawEnvelope) {
+    throw new Error('Expected rawEnvelope to exist');
+  }
   assert.ok(rawEnvelope.payload.startsWith('v1:'));
   assert.ok(!rawEnvelope.payload.includes('Sensitive note'));
 

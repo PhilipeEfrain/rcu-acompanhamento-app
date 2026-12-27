@@ -7,7 +7,7 @@ Descrição: Aba Ajustes com seletor de idioma (pt-BR/en-US/es-ES), biometria, P
   - Verifica disponibilidade de hardware/cadastro (`biometricService.isHardwareAvailable()`); se indisponível, desabilita o `Switch`.
   - Para **ativar** biometria, exige autenticação biométrica prévia bem-sucedida antes de gravar `true` no `SecureStore`.
   - Exibe status informativo fixo do `PrivacyShieldOverlay` (sempre ativo).
-- **Lembretes da Rotina:** Card com ícone `CalendarCheck` mostrando contagem de lembretes ativos e abrindo `MedicationManagerBottomSheet` + `MedicationModal`.
+- **Lembretes da Rotina:** Movido para a aba Histórico (`HistoryScreen.tsx`).
 - **Guias de Bem-Estar & Cidadania (`CareGuideBottomSheet` & `BristolGuideBottomSheet`):**
   - `CareGuideBottomSheet` é acessível **exclusivamente** pela aba Ajustes e possui 5 abas de estilo de vida (`sus` -> *Hidratação & Rotina*, `compounding` -> *Conforto Diário*, `flareCare` -> *Dias Sensíveis*, `doctorPrep` -> *Consulta Médica*, `rights` -> *Seus Direitos*), sem termos farmacológicos, LME ou CID-10.
   - `BristolGuideBottomSheet` abre em modo consulta visual (4 filtros: `all`, `constipation`, `ideal`, `diarrhea`).
@@ -19,7 +19,7 @@ Descrição: Aba Ajustes com seletor de idioma (pt-BR/en-US/es-ES), biometria, P
 - **Apoio Comunitário (`TipJarBottomSheet`):** Copia chave PIX de `APP_CONFIG.donations.pixKey` via `expo-clipboard` com feedback visual de 3s e abre links externos (Buy Me a Coffee / GitHub Sponsors) via `Linking.openURL`.
 
 ## Divergências Conhecidas (Self-Healing Pendente)
-- `handleLanguageChange` não persiste o idioma escolhido; ao reabrir o app, volta para o idioma do sistema.
+- Nenhuma pendência estrutural registrada (idioma agora persiste via `persistLanguage` em `localStorage` / `SecureStore`; backup/restore e wipe completo das 3 tabelas implementados).
 
 ## Mapa de Arquivos
 - `src/screens/SettingsScreen.tsx` -> Tela principal de ajustes, privacidade, dados, guias e apoio.

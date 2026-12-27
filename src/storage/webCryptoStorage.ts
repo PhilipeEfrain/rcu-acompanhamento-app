@@ -131,12 +131,12 @@ export function createWebCryptoStorage(
 
     async getAllRecords<T>(store: WebStoreName): Promise<T[]> {
       const envelopes = await backend.getAll(store);
-      const results: T[] = [];
-      for (const envelope of envelopes) {
-        const plaintext = await keyManager.decryptString(envelope.payload);
-        results.push(JSON.parse(plaintext) as T);
-      }
-      return results;
+      return Promise.all(
+        envelopes.map(async (envelope) => {
+          const plaintext = await keyManager.decryptString(envelope.payload);
+          return JSON.parse(plaintext) as T;
+        })
+      );
     },
 
     async deleteRecord(store: WebStoreName, id: string): Promise<void> {

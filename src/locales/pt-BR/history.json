@@ -22,6 +22,8 @@
     "remission": "Estável / Sem desconforto",
     "mild": "Desconforto Leve",
     "flare": "Desconforto Notável",
+    "routineCompleted": "Rotina concluída",
+    "routineOverdue": "Rotina pendente / atrasada",
     "unlogged": "Sem registro"
   },
   "trendChart": {

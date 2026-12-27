@@ -22,7 +22,6 @@ import {
   Heart,
   CheckCircle,
   FileSpreadsheet,
-  CalendarCheck,
   BookOpen,
   Sparkles,
   AlertTriangle,
@@ -36,15 +35,14 @@ import { webCryptoStorage } from '../storage/webCryptoStorage';
 import { shouldSuggestBackup } from '../storage/backupService';
 import { BackupRestoreModal } from '../components/settings/BackupRestoreModal';
 import { ExportPdfBottomSheet } from '../components/history/ExportPdfBottomSheet';
-import { MedicationManagerBottomSheet } from '../components/medications/MedicationManagerBottomSheet';
-import { MedicationModal } from '../components/medications/MedicationModal';
 import { CareGuideBottomSheet } from '../components/care-guide/CareGuideBottomSheet';
 import { BristolGuideBottomSheet } from '../components/daily-log/BristolGuideBottomSheet';
 import { TipJarBottomSheet } from '../components/support/TipJarBottomSheet';
 import { useMedicationStore } from '../store/useMedicationStore';
+import { persistLanguage, SupportedLanguage } from '../locales/i18n';
 
 export const SettingsScreen: React.FC = () => {
-  const { t, i18n } = useTranslation(['settings', 'clinicalReport', 'medications', 'careGuide', 'bristolGuide', 'tipJar']);
+  const { t, i18n } = useTranslation(['settings', 'clinicalReport', 'careGuide', 'bristolGuide', 'tipJar']);
   const insets = useSafeAreaInsets();
   const [biometricsEnabled, setBiometricsEnabled] = useState(false);
   const [biometricsAvailable, setBiometricsAvailable] = useState(false);
@@ -56,22 +54,6 @@ export const SettingsScreen: React.FC = () => {
   const [showBackupNudge, setShowBackupNudge] = useState(false);
   const [isWipeConfirmOpen, setIsWipeConfirmOpen] = useState(false);
 
-  const {
-    medications,
-    isModalOpen,
-    isManagerOpen,
-    editingMedication,
-    loadMedications,
-    saveMedication,
-    toggleActive,
-    deleteMedication,
-    openNewModal,
-    openEditModal,
-    closeModal,
-    openManager,
-    closeManager,
-  } = useMedicationStore();
-
   const refreshBackupNudge = React.useCallback(async () => {
     try {
       const logs = await symptomRepository.getAllLogs();
@@ -82,9 +64,8 @@ export const SettingsScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadMedications();
     refreshBackupNudge();
-  }, [loadMedications, refreshBackupNudge]);
+  }, [refreshBackupNudge]);
 
   useEffect(() => {
     async function loadBiometricsState() {
@@ -96,8 +77,9 @@ export const SettingsScreen: React.FC = () => {
     loadBiometricsState();
   }, []);
 
-  const handleLanguageChange = (lang: 'pt-BR' | 'en-US' | 'es-ES') => {
-    i18n.changeLanguage(lang);
+  const handleLanguageChange = (lang: SupportedLanguage) => {
+    void i18n.changeLanguage(lang);
+    void persistLanguage(lang);
   };
 
   const handleToggleBiometrics = async (value: boolean) => {
@@ -132,7 +114,7 @@ export const SettingsScreen: React.FC = () => {
       await webCryptoStorage.clearAllStores();
       webKeyManager.clearSecurityMeta();
     }
-    await loadMedications();
+    await useMedicationStore.getState().loadMedications();
     setShowBackupNudge(false);
     setIsWipeConfirmOpen(false);
     if (Platform.OS !== 'web') {
@@ -267,31 +249,6 @@ export const SettingsScreen: React.FC = () => {
               <Text style={styles.statusPillText}>{t('privacyShieldActive')}</Text>
             </View>
           </View>
-        </View>
-
-        {/* Section: Continuous Medications / Routine Reminders */}
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeader}>
-            <CalendarCheck size={20} color="#7B61FF" />
-            <Text style={styles.sectionTitle}>{t('medications:title')}</Text>
-          </View>
-          <Text style={styles.sectionDesc}>{t('medications:subtitle')}</Text>
-
-          <TouchableOpacity
-            style={[styles.actionRow, { borderBottomWidth: 0, paddingBottom: 0 }]}
-            onPress={openManager}
-            activeOpacity={0.7}
-          >
-            <View style={styles.actionInfo}>
-              <Text style={[styles.actionTitle, { color: '#7B61FF', fontWeight: '700' }]}>
-                {t('medications:manager.title')}
-              </Text>
-              <Text style={styles.actionDesc}>
-                {t('medications:manager.activeList', { count: medications.filter(m => m.active).length })}
-              </Text>
-            </View>
-            <CalendarCheck size={18} color="#7B61FF" />
-          </TouchableOpacity>
         </View>
 
         {/* Section: Clinical Guides & Rights */}
@@ -456,7 +413,7 @@ export const SettingsScreen: React.FC = () => {
         initialMode={backupModalMode ?? 'export'}
         onClose={() => setBackupModalMode(null)}
         onDataChanged={() => {
-          loadMedications();
+          useMedicationStore.getState().loadMedications();
           refreshBackupNudge();
         }}
       />
@@ -504,23 +461,6 @@ export const SettingsScreen: React.FC = () => {
       <BristolGuideBottomSheet
         visible={isBristolGuideOpen}
         onClose={() => setIsBristolGuideOpen(false)}
-      />
-
-      <MedicationModal
-        visible={isModalOpen}
-        medication={editingMedication}
-        onSave={saveMedication}
-        onClose={closeModal}
-      />
-
-      <MedicationManagerBottomSheet
-        visible={isManagerOpen}
-        medications={medications}
-        onAddNew={openNewModal}
-        onEdit={openEditModal}
-        onToggleActive={toggleActive}
-        onDelete={deleteMedication}
-        onClose={closeManager}
       />
     </View>
   );

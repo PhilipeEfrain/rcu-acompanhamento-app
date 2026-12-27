@@ -2,6 +2,8 @@
   "title": "Export Summary for Appointment",
   "subtitle": "Generate a PDF document of your notes to take to your appointment",
   "selectPeriod": "Select summary time range:",
+  "tenesmusShort": "Tenesmus",
+  "bloodMucusShort": "Blood/Mucus",
   "periods": {
     "days15": "Last 15 days",
     "days30": "Last 30 days",

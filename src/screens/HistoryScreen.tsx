@@ -2,15 +2,21 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, View, Text, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ShieldAlert, Sparkles, AlertCircle, Activity, FileSpreadsheet } from 'lucide-react-native';
+import { ShieldAlert, Sparkles, AlertCircle, Activity, FileSpreadsheet, CalendarCheck, Check, X } from 'lucide-react-native';
 import { symptomRepository, MonthlyStats } from '../storage/symptomRepository';
+import { medicationRepository } from '../storage/medicationRepository';
 import { DailySymptomEntry } from '../domain/health/types';
+import { DailyMedicationDoseItem } from '../domain/medications/types';
+import { evaluateOverdueAndCompletedDates } from '../domain/medications/scheduleUtils';
 import { FloCalendar } from '../components/history/FloCalendar';
 import { DayDetailCard } from '../components/history/DayDetailCard';
 import { EmotionalSupportCard } from '../components/feedback/EmotionalSupportCard';
 import { ExportPdfBottomSheet } from '../components/history/ExportPdfBottomSheet';
 import { SymptomTrendChart } from '../components/history/SymptomTrendChart';
+import { MedicationManagerBottomSheet } from '../components/medications/MedicationManagerBottomSheet';
+import { MedicationModal } from '../components/medications/MedicationModal';
 import { useSymptomStore } from '../store/useSymptomStore';
+import { useMedicationStore } from '../store/useMedicationStore';
 import { getLocalDateString } from '../domain/health/dateUtils';
 
 interface HistoryScreenProps {
@@ -18,12 +24,30 @@ interface HistoryScreenProps {
 }
 
 export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday }) => {
-  const { t } = useTranslation(['history', 'clinicalReport']);
+  const { t } = useTranslation(['history', 'clinicalReport', 'medications']);
   const insets = useSafeAreaInsets();
+  const {
+    medications,
+    isModalOpen,
+    isManagerOpen,
+    editingMedication,
+    loadMedications,
+    saveMedication,
+    toggleActive,
+    deleteMedication,
+    openNewModal,
+    openEditModal,
+    closeModal,
+    openManager,
+    closeManager,
+  } = useMedicationStore();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(() => getLocalDateString());
   const [monthlyLogs, setMonthlyLogs] = useState<DailySymptomEntry[]>([]);
   const [selectedDayLogs, setSelectedDayLogs] = useState<DailySymptomEntry[]>([]);
+  const [selectedDayRoutineItems, setSelectedDayRoutineItems] = useState<DailyMedicationDoseItem[]>([]);
+  const [routineCompletedDates, setRoutineCompletedDates] = useState<Set<string>>(new Set());
+  const [routineOverdueDates, setRoutineOverdueDates] = useState<Set<string>>(new Set());
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [stats, setStats] = useState<MonthlyStats>({
     totalLoggedMovements: 0,
@@ -39,11 +63,21 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday 
     const month = date.getMonth() + 1;
 
     try {
-      const logs = await symptomRepository.getLogsForMonth(year, month);
-      const monthStats = await symptomRepository.getMonthStats(year, month);
+      const [logs, monthStats, allMeds, allMedLogs, dayRoutine] = await Promise.all([
+        symptomRepository.getLogsForMonth(year, month),
+        symptomRepository.getMonthStats(year, month),
+        medicationRepository.getAllMedications(),
+        medicationRepository.getAllMedicationLogs(),
+        medicationRepository.getDailyItems(selectedDate),
+      ]);
 
       setMonthlyLogs(logs);
       setStats(monthStats);
+      setSelectedDayRoutineItems(dayRoutine);
+
+      const summary = evaluateOverdueAndCompletedDates(allMeds, allMedLogs);
+      setRoutineCompletedDates(summary.completedDates);
+      setRoutineOverdueDates(summary.overdueDates);
 
       // Filter logs for currently selected date
       const activeLogs = logs.filter((l) => l.date === selectedDate);
@@ -55,13 +89,18 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday 
 
   useEffect(() => {
     loadMonthData(currentDate);
-  }, [currentDate, loadMonthData]);
+    loadMedications();
+  }, [currentDate, loadMonthData, loadMedications]);
 
-  // When selected date changes, filter logs for that day
+  // When selected date changes, filter logs and load routine items for that day
   useEffect(() => {
     const activeLogs = monthlyLogs.filter((l) => l.date === selectedDate);
     setSelectedDayLogs(activeLogs);
-  }, [selectedDate, monthlyLogs]);
+    medicationRepository
+      .getDailyItems(selectedDate)
+      .then(setSelectedDayRoutineItems)
+      .catch(() => {});
+  }, [selectedDate, monthlyLogs, medications]);
 
   const handlePrevMonth = () => {
     setCurrentDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
@@ -73,7 +112,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday 
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadMonthData(currentDate);
+    await Promise.all([loadMonthData(currentDate), loadMedications()]);
     setRefreshing(false);
   };
 
@@ -89,6 +128,17 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday 
 
   const handleDeleteEntry = async (id: string) => {
     await useSymptomStore.getState().deleteEntry(id);
+    await loadMonthData(currentDate);
+  };
+
+  const handleToggleRoutineItem = async (
+    medicationId: string,
+    doseIndex: number,
+    scheduledTime?: string
+  ) => {
+    await useMedicationStore
+      .getState()
+      .toggleTaken(medicationId, selectedDate, doseIndex, scheduledTime);
     await loadMonthData(currentDate);
   };
 
@@ -166,6 +216,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday 
           currentDate={currentDate}
           selectedDate={selectedDate}
           logs={monthlyLogs}
+          routineCompletedDates={routineCompletedDates}
+          routineOverdueDates={routineOverdueDates}
           onSelectDate={setSelectedDate}
           onPrevMonth={handlePrevMonth}
           onNextMonth={handleNextMonth}
@@ -187,6 +239,18 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday 
               <View style={[styles.legendDot, { backgroundColor: '#D85A7F' }]} />
               <Text style={styles.legendText}>{t('legend.flare')}</Text>
             </View>
+            <View style={styles.legendItem}>
+              <View style={styles.legendCheckDot}>
+                <Check size={8} color="#FFFFFF" strokeWidth={3} />
+              </View>
+              <Text style={styles.legendText}>{t('legend.routineCompleted')}</Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={styles.legendOverdueDot}>
+                <X size={8} color="#FFFFFF" strokeWidth={3} />
+              </View>
+              <Text style={styles.legendText}>{t('legend.routineOverdue')}</Text>
+            </View>
           </View>
         </View>
 
@@ -203,18 +267,64 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onNavigateToToday 
         <DayDetailCard
           date={selectedDate}
           logs={selectedDayLogs}
+          routineItems={selectedDayRoutineItems}
+          onToggleRoutineItem={handleToggleRoutineItem}
           onAddNewForDay={handleAddNewForDay}
           onEditEntry={handleEditEntry}
           onDeleteEntry={handleDeleteEntry}
         />
 
+        {/* Routine Reminders / Lembretes da Rotina */}
+        <View style={styles.routineCard}>
+          <View style={styles.routineHeader}>
+            <CalendarCheck size={20} color="#7B61FF" />
+            <Text style={styles.routineTitle}>{t('medications:title')}</Text>
+          </View>
+          <Text style={styles.routineDesc}>{t('medications:subtitle')}</Text>
+
+          <TouchableOpacity
+            style={styles.routineActionRow}
+            onPress={openManager}
+            activeOpacity={0.7}
+          >
+            <View style={styles.routineActionInfo}>
+              <Text style={styles.routineActionTitle}>
+                {t('medications:manager.title')}
+              </Text>
+              <Text style={styles.routineActionSub}>
+                {t('medications:manager.activeList', {
+                  count: medications.filter((m) => m.active).length,
+                })}
+              </Text>
+            </View>
+            <CalendarCheck size={18} color="#7B61FF" />
+          </TouchableOpacity>
+        </View>
+
         {/* Emotional & Holistic Support Card (Issue #11) */}
-        <EmotionalSupportCard unpadded style={{ marginTop: 16 }} />
+        <EmotionalSupportCard unpadded style={{ marginVertical: 0 }} />
       </ScrollView>
 
       <ExportPdfBottomSheet
         visible={isExportOpen}
         onClose={() => setIsExportOpen(false)}
+      />
+
+      <MedicationManagerBottomSheet
+        visible={isManagerOpen && !isModalOpen}
+        medications={medications}
+        onAddNew={openNewModal}
+        onEdit={openEditModal}
+        onToggleActive={toggleActive}
+        onDelete={deleteMedication}
+        onClose={closeManager}
+      />
+
+      <MedicationModal
+        visible={isModalOpen}
+        medication={editingMedication}
+        onSave={saveMedication}
+        onClose={closeModal}
       />
     </View>
   );
@@ -331,9 +441,78 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
   },
+  legendCheckDot: {
+    width: 13,
+    height: 13,
+    borderRadius: 6.5,
+    backgroundColor: '#7B61FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  legendOverdueDot: {
+    width: 13,
+    height: 13,
+    borderRadius: 6.5,
+    backgroundColor: '#EF4444',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   legendText: {
     fontSize: 12,
     color: '#4B5563',
     fontWeight: '500',
+  },
+  routineCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 18,
+    marginTop: -8,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E8EAF0',
+    shadowColor: '#8E63B8',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  routineHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  routineTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1E202B',
+  },
+  routineDesc: {
+    fontSize: 13,
+    color: '#6B7280',
+    lineHeight: 19,
+    marginBottom: 12,
+  },
+  routineActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
+  routineActionInfo: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  routineActionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#7B61FF',
+  },
+  routineActionSub: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
   },
 });
